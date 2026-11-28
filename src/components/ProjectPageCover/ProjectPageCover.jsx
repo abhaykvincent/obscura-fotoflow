@@ -15,6 +15,7 @@ import CopyButton from "../CopyButton/CopyButton";
 import { getCdnUrl } from "../../utils/cdnUrl";
 import { getStorageForDomain } from "../../utils/uploadOperations";
 import { selectStudio } from "../../app/slices/studioSlice";
+import { fetchGalleries, selectGalleriesForProject } from "../../app/slices/selectionGalleriesSlice";
 import "./ProjectPageCover.scss";
 import { formatDate, formatDateStyle02 } from "../../utils/dateUtils";
 
@@ -23,6 +24,7 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
     const currentStudio = useSelector(selectUserStudio);
     const domain = useSelector(selectDomain);
     const studio = useSelector(selectStudio);
+    const galleriesFromStore = useSelector((state) => selectGalleriesForProject(state, project?.id));
 
     const [focusPoint, setFocusPoint] = useState( project?.focusPoint);
     const [focusPointLocal, setFocusPointLocal] = useState(project?.focusPoint);
@@ -118,6 +120,23 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
     useEffect(() => {
         setFocusPoint(project.focusPoint);
     }, [project.focusPoint]);
+
+    useEffect(() => {
+        if (!project?.id || galleriesFromStore.length > 0) return;
+        if (!currentStudio?.domain) return;
+        dispatch(fetchGalleries({ domain: currentStudio.domain, projectId: project.id }));
+    }, [project?.id, galleriesFromStore.length, currentStudio?.domain, dispatch]);
+
+    const projectGalleries = galleriesFromStore.length > 0
+        ? galleriesFromStore
+        : (project?.selectionGalleriesPreview || []);
+
+    // Selection galleries are the source of truth for client selections.
+    // `selectedFilesCount` is a legacy field that is never written, so fall
+    // back to legacy `selectedImageIds` only when no galleries exist.
+    const selectedPhotoCount = projectGalleries.length > 0
+        ? projectGalleries.reduce((total, gallery) => total + Number(gallery.selectedCount || 0), 0)
+        : (project?.selectedImageIds?.length || project?.selectedFilesCount || 0);
 
 
     
@@ -220,7 +239,7 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
                                     <div className="cover-info project-size">
                                         <div className="icon-show selected"></div>
                                         <p>
-                                            {project?.selectedFilesCount} <span>Selected</span>
+                                            {selectedPhotoCount} <span>Selected</span>
                                         </p>
                                     </div>
                                 )}
