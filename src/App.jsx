@@ -174,8 +174,7 @@ export default function App() {
 
   useEffect(() =>{
     if (studio?.trialEndDate) {
-      const trialDaysLeft = Math.ceil((new Date( )
-        (studio.trialEndDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      const trialDaysLeft = Math.ceil((new Date(studio.trialEndDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
       console.log(`Trial ends on ${studio?.trialEndDate}, in ${trialDaysLeft} days`)
     }
   },[studio?.trialEndDate])
