@@ -1,4 +1,4 @@
-import { mergeCollectionPhotos } from './file-firestore';
+import { mergeCollectionPhotos, buildCollectionSelectedRefs } from './file-firestore';
 
 describe('file-firestore - Collection photo union read', () => {
     const canonicalPhoto = (overrides = {}) => ({
@@ -88,6 +88,54 @@ describe('file-firestore - Collection photo union read', () => {
         it('handles missing/empty inputs', () => {
             expect(mergeCollectionPhotos()).toEqual([]);
             expect(mergeCollectionPhotos(undefined, [legacyPhoto()])).toHaveLength(1);
+        });
+    });
+
+    describe('buildCollectionSelectedRefs', () => {
+        it('returns selected canonical refs in collection order', () => {
+            const collection = { photoIds: ['p1', 'p2', 'p3'], uploadedFiles: [] };
+            const refs = buildCollectionSelectedRefs(collection, ['p3', 'p1']);
+
+            expect(refs).toEqual([
+                { type: 'canonical', photoId: 'p1' },
+                { type: 'canonical', photoId: 'p3' },
+            ]);
+        });
+
+        it('matches legacy selections stored as photo URLs', () => {
+            const legacyA = legacyPhoto({ fileId: 'legacy_a', url: 'https://cdn.fotoflow.co/web/monalisa/proj-1/coll-1/A.jpg' });
+            const legacyB = legacyPhoto({ fileId: 'legacy_b', url: 'https://cdn.fotoflow.co/web/monalisa/proj-1/coll-1/B.jpg' });
+            const collection = { photoIds: [], uploadedFiles: [legacyA, legacyB] };
+
+            const refs = buildCollectionSelectedRefs(collection, [legacyB.url]);
+
+            expect(refs).toHaveLength(1);
+            expect(refs[0].type).toBe('legacy');
+            expect(refs[0].photo.fileId).toBe('legacy_b');
+        });
+
+        it('matches a migrated canonical photo by its legacy URL identity', () => {
+            const url = 'https://cdn.fotoflow.co/web/monalisa/proj-1/coll-1/p1.jpg';
+            const collection = {
+                photoIds: ['p1'],
+                uploadedFiles: [legacyPhoto({ fileId: 'p1', url })],
+            };
+
+            const refs = buildCollectionSelectedRefs(collection, [url]);
+
+            expect(refs).toEqual([{ type: 'canonical', photoId: 'p1' }]);
+        });
+
+        it('ignores selections that do not belong to the collection', () => {
+            const collection = { photoIds: ['p1'], uploadedFiles: [] };
+
+            expect(buildCollectionSelectedRefs(collection, ['other'])).toEqual([]);
+        });
+
+        it('returns no refs when nothing is selected', () => {
+            const collection = { photoIds: ['p1'], uploadedFiles: [legacyPhoto()] };
+
+            expect(buildCollectionSelectedRefs(collection, [])).toEqual([]);
         });
     });
 });

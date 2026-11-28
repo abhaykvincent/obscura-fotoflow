@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import ImageGallery from '../../ImageGallery/ImageGallery';
-import { fetchCollectionPhotosPage } from '../../../firebase/functions/firestore';
+import { fetchCollectionPhotosPage, fetchCollectionSelectedPhotos } from '../../../firebase/functions/firestore';
 import { addAllFileSizesToMB, validateFileTypes } from '../../../utils/fileUtils';
 import UploadButton from '../../UploadButton/UploadButton';
 import { useDispatch, useSelector } from 'react-redux';
@@ -26,11 +26,14 @@ import { selectGalleryMode, setGalleryMode } from '../../../app/slices/gallerySl
 import { getOperatingSystem } from '../../../utils/generalUtils';
 import TimelineGallery from '../../../features/TimelineGallery/TimelineGallery';
 import useAdminAuth from '../../../hooks/useAdminAuth';
+import { photoMatchesSelectionId } from '../../../utils/selectionGalleryUtils';
 
 const applySelectionStatus = (images, selectedIds = []) =>
     images.map((img) => ({
         ...img,
-        status: selectedIds.includes(img.url) ? 'selected' : (img.status === 'selected' ? 'none' : img.status)
+        status: selectedIds.some((selectedId) => photoMatchesSelectionId(img, selectedId))
+            ? 'selected'
+            : (img.status === 'selected' ? 'none' : img.status)
     }));
 
 const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
@@ -56,6 +59,7 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
     const [collectionImages, setCollectionImages] = useState([]);
     const [imageUrls, setImageUrls] = useState([]);
     const [selectedImages, setSelectedImages] = useState([]);
+    const [collectionSelectedCount, setCollectionSelectedCount] = useState(0);
     const [isPhotosImported, setIsPhotosImported] = useState(false);
     const [isLoadingPhotos, setIsLoadingPhotos] = useState(true);
     const [galleryView, setGalleryView] = useState('grid');
@@ -308,6 +312,7 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
     // every selection toggle.
     const selectedImageIdsRef = useRef(project?.selectedImageIds || []);
     selectedImageIdsRef.current = project?.selectedImageIds || [];
+    const selectedIdsKey = selectedImageIdsRef.current.join('\u0001');
 
     // Initial collection images fetch: first page only. Remaining pages load on
     // scroll so the first thumbnails render without waiting for the collection.
@@ -319,6 +324,7 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
         setCollectionImages([]);
         setImageUrls([]);
         setSelectedImages([]);
+        setCollectionSelectedCount(0);
         setTotalPhotos(0);
         setNextOffset(0);
         setHasMore(false);
@@ -348,20 +354,53 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
         };
     }, [collectionId, domain, id, project.name, size]);
 
-    // Selections are project-owned; derive them from the loaded photos.
+    // Selection is project-owned and independent of pagination: derive the full
+    // selected set from collection metadata, then fetch only those photo docs.
     useEffect(() => {
-        const selectedIds = project?.selectedImageIds || [];
-        setSelectedImages(collectionImages.filter((image) => selectedIds.includes(image.url)));
-    }, [collectionImages, project?.selectedImageIds]);
+        let cancelled = false;
+        const activeCollectionId = collectionId;
+        const selectedIds = selectedImageIdsRef.current;
+        if (selectedIds.length === 0) {
+            setSelectedImages([]);
+            setCollectionSelectedCount(0);
+            return undefined;
+        }
+
+        fetchCollectionSelectedPhotos(domain, id, collectionId, selectedIds, {
+            collectionData: collectionDataRef.current || undefined,
+        })
+            .then((result) => {
+                if (cancelled || activeCollectionRef.current !== activeCollectionId) return;
+                if (!collectionDataRef.current && result.collectionData) {
+                    collectionDataRef.current = result.collectionData;
+                }
+                setSelectedImages(result.photos);
+                setCollectionSelectedCount(result.total);
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                console.log(error);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [collectionId, domain, id, selectedIdsKey]);
+
+    // Keep selection indicators on already-loaded photos in sync without
+    // re-fetching the gallery page.
+    useEffect(() => {
+        setCollectionImages((prev) => applySelectionStatus(prev, selectedImageIdsRef.current));
+    }, [selectedIdsKey]);
 
     // Update parent selected count
     useEffect(() => {
         if (setSelectedCount) {
-            setSelectedCount(selectedImages.length);
+            setSelectedCount(collectionSelectedCount);
         }
-    }, [selectedImages, setSelectedCount]);
+    }, [collectionSelectedCount, setSelectedCount]);
 
-    // Render loaded photos immediately; the "Selected" view filters loaded ones.
+    // All photos use the loaded page; Selected uses the independently fetched set.
     useEffect(() => {
         setImageUrls(showAllPhotos ? collectionImages : selectedImages);
     }, [showAllPhotos, collectionImages, selectedImages]);
@@ -452,18 +491,18 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
                             <div className="control-wrap">
                                 <div className="controls">
                                     <div className={`control ${showAllPhotos ? 'active' : ''}`} onClick={() => setShowAllPhotos(true)}>All photos</div>
-                                    <div className={`control ${!showAllPhotos ? 'active' : ''}`} onClick={() => setShowAllPhotos(false)}>Selected ({selectedImages.length}) {selectedImages.length>0&&<div className='favorite selected'></div>}</div>
+                                    <div className={`control ${!showAllPhotos ? 'active' : ''}`} onClick={() => setShowAllPhotos(false)}>Selected ({collectionSelectedCount}) {collectionSelectedCount>0&&<div className='favorite selected'></div>}</div>
                                 </div>
                                 <div className={`active`}></div>
                             </div>
-                            <div className={`control-label label-selected-photos ${selectedImages.length>0&&' active'}`}> </div>
+                            <div className={`control-label label-selected-photos ${collectionSelectedCount>0&&' active'}`}> </div>
                         </div>
                 </div>
                 <div className="view-control gallery-mode">
                         <div className="control-wrap">
                             <div className="controls">
                                 <div className={`control ${galleryMode === 'workflowMode' ? 'active' : ''}`} onClick={() => { setDisplayMode('darkMode') ;dispatch(setGalleryMode('workflowMode'))}}>Worklow</div>
-                                <div className={`control ${galleryMode === 'designMode' ? 'active' : ''}`} onClick={handleDesignClick}>Design {selectedImages.length>0&&<div className='favorite selected'></div>}</div>
+                                <div className={`control ${galleryMode === 'designMode' ? 'active' : ''}`} onClick={handleDesignClick}>Design {collectionSelectedCount>0&&<div className='favorite selected'></div>}</div>
                                 {isAdmin && (
                                     <div
                                         className={`control timeline-mode-control ${galleryMode === 'timelineMode' ? 'active' : ''}`}

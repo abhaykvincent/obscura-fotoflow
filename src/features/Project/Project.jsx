@@ -10,7 +10,7 @@ import { openModal } from '../../app/slices/modalSlice';
 import { selectDomain, selectUserStudio } from '../../app/slices/authSlice';
 
 // Firebase
-import { updateProjectLastOpenedInFirestore } from '../../firebase/functions/firestore';
+import { updateProjectLastOpenedInFirestore } from '../../firebase/functions/project-firestore';
 
 // Components
 import DashboardProjects from '../../components/Project Dashboard/Projects/Projects';
