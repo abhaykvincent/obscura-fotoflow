@@ -181,6 +181,97 @@ export const buildCollectionPhotoRefs = (collectionData = {}) => {
     return { refs, total: refs.length };
 };
 
+const photoIdentityTokens = (photo = {}) =>
+    [photo.photoId, photo.id, photo.fileId, photo.url, photo.name].filter(Boolean);
+
+/**
+ * Returns the ordered subset of a collection's photo references that are
+ * currently selected by the project.
+ *
+ * Selections may reference canonical photoIds or legacy identifiers/URLs.
+ * Canonical references inherit identities from matching uploadedFiles[] entries
+ * so URL-based selections keep working after a photo is migrated to the
+ * canonical model. No photo documents are read here; the result is derived
+ * entirely from collection metadata.
+ *
+ * @returns {Object[]} ordered subset of refs from buildCollectionPhotoRefs
+ */
+export const buildCollectionSelectedRefs = (collectionData = {}, selectedIds = []) => {
+    const selectedSet = new Set((selectedIds || []).filter(Boolean));
+    if (selectedSet.size === 0) return [];
+
+    const { refs } = buildCollectionPhotoRefs(collectionData);
+
+    // Map each canonical photoId to every identity it is known by, including
+    // identities from legacy uploadedFiles[] entries that point at it.
+    const canonicalTokens = new Map();
+    (Array.isArray(collectionData.photoIds) ? collectionData.photoIds : [])
+        .filter(Boolean)
+        .forEach((photoId) => {
+            if (!canonicalTokens.has(photoId)) canonicalTokens.set(photoId, new Set([photoId]));
+        });
+    (collectionData.uploadedFiles || []).forEach((file) => {
+        const tokens = photoIdentityTokens(file);
+        const canonicalId = tokens.find((token) => canonicalTokens.has(token));
+        if (!canonicalId) return;
+        tokens.forEach((token) => canonicalTokens.get(canonicalId).add(token));
+    });
+
+    return refs.filter((ref) => {
+        if (ref.type === 'canonical') {
+            const tokens = canonicalTokens.get(ref.photoId) || new Set([ref.photoId]);
+            return [...tokens].some((token) => selectedSet.has(token));
+        }
+        return photoIdentityTokens(ref.photo).some((token) => selectedSet.has(token));
+    });
+};
+
+/**
+ * Fetches every selected photo belonging to a collection, independent of the
+ * currently loaded gallery page.
+ *
+ * The selection count is derived from collection metadata (photoIds[] +
+ * uploadedFiles[]), then only the matching canonical photo documents are read
+ * in parallel batches. Results preserve the collection's stored order.
+ *
+ * @returns {Promise<{photos: Object[], total: number, collectionData: Object|null}>}
+ */
+export const fetchCollectionSelectedPhotos = async (
+    domain,
+    projectId,
+    collectionId,
+    selectedIds = [],
+    { collectionData } = {}
+) => {
+    let data = collectionData;
+    if (!data) {
+        const collectionDocRef = doc(db, 'studios', domain, 'projects', projectId, 'collections', `${collectionId}`);
+        const collectionSnapshot = await getDoc(collectionDocRef);
+        if (!collectionSnapshot.exists()) {
+            return { photos: [], total: 0, collectionData: null };
+        }
+        data = collectionSnapshot.data();
+    }
+
+    const selectedRefs = buildCollectionSelectedRefs(data, selectedIds);
+    const canonicalIds = selectedRefs
+        .filter((ref) => ref.type === 'canonical')
+        .map((ref) => ref.photoId);
+    const photosById = await fetchProjectPhotosByIds(domain, projectId, canonicalIds);
+
+    const photos = [];
+    selectedRefs.forEach((ref) => {
+        if (ref.type === 'legacy') {
+            photos.push(ref.photo);
+            return;
+        }
+        const photo = photosById.get(ref.photoId);
+        if (photo) photos.push(photo);
+    });
+
+    return { photos, total: selectedRefs.length, collectionData: data };
+};
+
 /**
  * Loads a single ordered page of collection photos.
  *

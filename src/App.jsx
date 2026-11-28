@@ -91,7 +91,7 @@ const ShareRedirect = () => {
 // APP
 export default function App() {
   // Canonical domain guard (backup to the <head> inline redirect in
-  // public/index.html): legacy *.web.app / *.firebaseapp.com links land on
+  // public/index.html): legacy *.web.app / *.firebaseapp.com links land on the
   // https://app.fotoflow.co with path + query preserved. Gallery routes are
   // handled server-side with 301 by serveGallery; this covers SPA routes.
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function App() {
       const host = window.location.hostname.toLowerCase();
       const isLegacy =
         host === 'fotoflow-studio.web.app' ||
-        host === 'fotoflow-studio.firebaseapp.com' ||
+        host === 'fotoflow-studio.firebaseapp.com' || 
         host === 'fotoflow-cloud.web.app' ||
         host === 'fotoflow-cloud.firebaseapp.com' ||
         host.endsWith('.web.app') ||
@@ -174,7 +174,8 @@ export default function App() {
 
   useEffect(() =>{
     if (studio?.trialEndDate) {
-      const trialDaysLeft = Math.ceil((new Date(studio.trialEndDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      const trialDaysLeft = Math.ceil((new Date( )
+        (studio.trialEndDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
       console.log(`Trial ends on ${studio?.trialEndDate}, in ${trialDaysLeft} days`)
     }
   },[studio?.trialEndDate])
