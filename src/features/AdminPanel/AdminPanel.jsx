@@ -22,6 +22,7 @@ import { SupportTab } from './tabs/SupportTab';
 import { PricingTab } from './tabs/PricingTab'; // Import Pricing Tab
 import { SalesOverviewTab } from './tabs/SalesOverviewTab'; // Import Sales Overview
 import { AnalyticsTab } from './tabs/AnalyticsTab'; // Import Analytics Tab
+import { MigrationsTab } from './tabs/MigrationsTab/MigrationsTab';
 
 // Hooks
 import { useAdminData } from './hooks/useAdminData';
@@ -63,6 +64,18 @@ const ANALYTICS_TABS = [
     { id: 'analytics-leaderboard', icon: 'leads', label: 'Leaderboard' },
 ];
 
+const DEVELOPER_TABS = [
+    ...ADMIN_TABS,
+    { id: 'migrations', icon: 'history', label: 'Migrations' },
+];
+
+const getTabsForRole = (role) => {
+    if (role === 'sales') return SALES_TABS;
+    if (role === 'analytics') return ANALYTICS_TABS;
+    if (role === 'developer') return DEVELOPER_TABS;
+    return ADMIN_TABS;
+};
+
 function AdminPanel() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -96,7 +109,7 @@ function AdminPanel() {
         
         // Determine default tab for the new role if current tab is invalid
         let newTab = selectedTab;
-        const validTabs = role === 'sales' ? SALES_TABS : (role === 'analytics' ? ANALYTICS_TABS : ADMIN_TABS);
+        const validTabs = getTabsForRole(role);
         
         if (!validTabs.find(t => t.id === selectedTab)) {
             newTab = validTabs[0].id;
@@ -176,6 +189,16 @@ function AdminPanel() {
                     />
                 );
 
+            // DEVELOPER TABS
+            case 'migrations':
+                return selectedRole === 'developer' ? (
+                    <MigrationsTab />
+                ) : (
+                    <div style={{ color: 'white', padding: '20px' }}>
+                        Migrations are available to the developer role only.
+                    </div>
+                );
+
             default:
                 // Fallback: If tab doesn't match, maybe show first tab of current role or 404
                 return <div style={{color:'white', padding:'20px'}}>Select a tab</div>;
@@ -183,7 +206,7 @@ function AdminPanel() {
     };
 
     // Determine which tabs to show
-    const currentTabs = selectedRole === 'sales' ? SALES_TABS : (selectedRole === 'analytics' ? ANALYTICS_TABS : ADMIN_TABS);
+    const currentTabs = getTabsForRole(selectedRole);
 
     return (
         <>
@@ -230,7 +253,7 @@ function AdminPanel() {
 
                 {/* Tab Content Area */}
                 <div className="tab-content-container">
-                    {loading ? (
+                    {loading && selectedTab !== 'migrations' ? (
                         <div style={{ color: 'white', padding: '20px' }}>Loading data...</div>
                     ) : (
                         renderTabContent()

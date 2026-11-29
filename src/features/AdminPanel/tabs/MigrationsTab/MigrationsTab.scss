@@ -1,0 +1,586 @@
+@import '../../../../style/variables';
+
+.migrations-tab {
+    display: grid;
+    gap: 8px * 2;
+
+    .migrations-list-window {
+        display: grid;
+        gap: 8px * 2;
+    }
+
+    .status-filter-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .status-filter-label {
+        color: $gray-default-dark;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .status-filter {
+        height: 2.2rem;
+        padding: 0 12px;
+        border: 1px solid $dark-1;
+        border-radius: 6px;
+        background-color: $dark-3;
+        color: $light-0;
+        font-size: 0.9rem;
+        cursor: pointer;
+
+        &:focus {
+            outline: none;
+            border-color: $green-accessible-dark;
+        }
+    }
+
+    .backend-notice {
+        padding: 8px * 1.5;
+        border: 1px solid rgba($orange-accessible-dark, 0.4);
+        border-radius: 6px;
+        background-color: rgba($orange-accessible-dark, 0.08);
+        color: $orange-accessible-dark;
+        font-size: 0.85rem;
+        line-height: 1.4;
+
+        strong {
+            color: $orange-default-dark;
+        }
+    }
+
+    .migrations-state {
+        padding: 8px * 5;
+        text-align: center;
+        color: $gray-default-dark;
+        background-color: $dark-2;
+        border: 1px dashed $gray4-default-dark;
+        border-radius: 8px;
+
+        &.error {
+            border-color: rgba($red-accessible-dark, 0.4);
+            color: $red-accessible-dark;
+        }
+
+        &.empty {
+            color: $gray2-default-dark;
+        }
+
+        p {
+            margin: 0 0 8px * 1.5;
+        }
+    }
+
+    .migrations-list {
+        display: grid;
+        gap: 8px * 1.5;
+    }
+
+    .migration-item {
+        display: grid;
+        gap: 8px * 1.5;
+        padding: 8px * 2;
+        background-color: $dark-2;
+        border: 1px solid $gray4-default-dark;
+        border-radius: 8px;
+        color: $light-0;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+
+        &:hover {
+            border-color: $gray3-default-dark;
+        }
+
+        &.status-running {
+            border-color: rgba($orange-accessible-dark, 0.45);
+        }
+
+        &.status-failed {
+            border-color: rgba($red-accessible-dark, 0.4);
+        }
+    }
+
+    .migration-item-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px * 2;
+    }
+
+    .migration-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px * 1;
+    }
+
+    .migration-name {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: $light-1;
+    }
+
+    .migration-version {
+        padding: 1px 6px;
+        border-radius: 4px;
+        border: 1px solid $gray3-default-dark;
+        color: $gray-default-dark;
+        font-size: 0.72rem;
+        font-family: monospace;
+    }
+
+    .migration-description {
+        margin: 4px 0 0;
+        color: $gray-default-dark;
+        font-size: 0.9rem;
+        line-height: 1.4;
+    }
+
+    .migration-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px * 3;
+        font-size: 0.8rem;
+    }
+
+    .meta-pair {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+    }
+
+    .meta-label {
+        color: $gray2-default-dark;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-size: 0.7rem;
+    }
+
+    .meta-value {
+        color: $gray-accessible-dark;
+    }
+
+    .migration-status {
+        flex-shrink: 0;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+
+        &.status-not_started {
+            color: $gray-default-dark;
+            background-color: rgba($gray-default-dark, 0.12);
+            border: 1px solid rgba($gray-default-dark, 0.25);
+        }
+
+        &.status-queued {
+            color: $cyan-accessible-dark;
+            background-color: rgba($cyan-accessible-dark, 0.12);
+            border: 1px solid rgba($cyan-accessible-dark, 0.3);
+        }
+
+        &.status-running {
+            color: $orange-accessible-dark;
+            background-color: rgba($orange-accessible-dark, 0.12);
+            border: 1px solid rgba($orange-accessible-dark, 0.35);
+            animation: migrations-pulse 2s infinite;
+        }
+
+        &.status-completed {
+            color: $green-accessible-dark;
+            background-color: rgba($green-accessible-dark, 0.12);
+            border: 1px solid rgba($green-accessible-dark, 0.35);
+        }
+
+        &.status-failed {
+            color: $red-accessible-dark;
+            background-color: rgba($red-accessible-dark, 0.12);
+            border: 1px solid rgba($red-accessible-dark, 0.35);
+        }
+
+        &.status-cancelled {
+            color: $yellow-accessible-dark;
+            background-color: rgba($yellow-accessible-dark, 0.12);
+            border: 1px solid rgba($yellow-accessible-dark, 0.3);
+        }
+    }
+
+    .migration-progress-block,
+    .migration-run-progress {
+        display: grid;
+        gap: 6px;
+    }
+
+    .progress-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.78rem;
+        color: $gray-default-dark;
+    }
+
+    .progress-track {
+        height: 8px;
+        width: 100%;
+        border-radius: 4px;
+        background-color: $dark-4;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        border-radius: 4px;
+        background-color: $orange-accessible-dark;
+        transition: width 0.4s ease;
+    }
+
+    .migration-counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px * 2;
+        font-size: 0.78rem;
+        color: $gray-default-dark;
+
+        .count strong {
+            color: $light-0;
+            margin-left: 2px;
+        }
+
+        .count.failed strong {
+            color: $red-accessible-dark;
+        }
+
+        .count.migrated strong {
+            color: $green-accessible-dark;
+        }
+    }
+
+    .migration-error-summary {
+        margin: 0;
+        padding: 8px;
+        border-left: 2px solid $red-accessible-dark;
+        background-color: rgba($red-accessible-dark, 0.07);
+        color: $red-accessible-dark;
+        font-size: 0.82rem;
+        border-radius: 0 4px 4px 0;
+    }
+
+    .migration-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+
+        .button {
+            margin: 0;
+        }
+
+        .button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+}
+
+/* Dialogs */
+
+.migrations-tab .migration-dialog-overlay,
+.migration-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px * 2;
+    background-color: rgba(0, 0, 0, 0.75);
+}
+
+.migration-dialog {
+    width: min(640px, 100%);
+    max-height: calc(100vh - 8px * 8);
+    display: flex;
+    flex-direction: column;
+    background-color: $dark-2;
+    border: 1px solid $gray4-default-dark;
+    border-radius: 10px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    color: $light-0;
+    overflow: hidden;
+}
+
+.migration-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px * 2;
+    padding: 8px * 2 8px * 2.5;
+    border-bottom: 1px solid $gray4-default-dark;
+
+    h2 {
+        margin: 0;
+        font-size: 1.1rem;
+        color: $light-1;
+    }
+
+    .dialog-subtitle {
+        margin: 2px 0 0;
+        color: $gray-default-dark;
+        font-size: 0.8rem;
+    }
+}
+
+.dialog-close {
+    background: transparent;
+    border: none;
+    color: $gray-default-dark;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+
+    &:hover {
+        color: $light-0;
+    }
+}
+
+.migration-dialog-body {
+    padding: 8px * 2.5;
+    overflow-y: auto;
+    display: grid;
+    gap: 8px * 2;
+}
+
+.migration-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px * 2 8px * 2.5;
+    border-top: 1px solid $gray4-default-dark;
+    background-color: $dark-2-5;
+
+    .button {
+        margin: 0;
+    }
+
+    .button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+}
+
+.dialog-message {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: $gray-accessible-dark;
+}
+
+.dialog-subtitle {
+    color: $gray-default-dark;
+}
+
+.dialog-note {
+    margin: 0;
+    padding: 8px * 1.2;
+    border-radius: 6px;
+    background-color: rgba($cyan-accessible-dark, 0.07);
+    border: 1px solid rgba($cyan-accessible-dark, 0.2);
+    color: $gray-accessible-dark;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.dialog-warning {
+    margin: 0;
+    padding: 8px * 1.2;
+    border-radius: 6px;
+    background-color: rgba($orange-accessible-dark, 0.08);
+    border: 1px solid rgba($orange-accessible-dark, 0.3);
+    color: $orange-accessible-dark;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.error-text {
+    color: $red-accessible-dark !important;
+}
+
+.success-text {
+    color: $green-accessible-dark !important;
+}
+
+.preview-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.preview-metric {
+    display: grid;
+    gap: 4px;
+    padding: 8px * 1.5;
+    background-color: $dark-3;
+    border: 1px solid $gray4-default-dark;
+    border-radius: 6px;
+
+    .metric-label {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $gray2-default-dark;
+    }
+
+    .metric-value {
+        font-size: 1rem;
+        font-weight: 600;
+        color: $light-0;
+        word-break: break-word;
+    }
+}
+
+.migration-definition {
+    margin: 0;
+    display: grid;
+    gap: 8px;
+
+    div {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr);
+        gap: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba($gray4-default-dark, 0.6);
+    }
+
+    dt {
+        color: $gray2-default-dark;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    dd {
+        margin: 0;
+        color: $gray-accessible-dark;
+        font-size: 0.85rem;
+        line-height: 1.45;
+        word-break: break-word;
+    }
+}
+
+.run-history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+
+    h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: $gray-default-dark;
+    }
+}
+
+.migration-run-list {
+    display: grid;
+    gap: 8px;
+}
+
+.migration-run-row {
+    padding: 8px * 1.5;
+    background-color: $dark-3;
+    border: 1px solid $gray4-default-dark;
+    border-radius: 6px;
+    display: grid;
+    gap: 6px;
+
+    &.status-failed {
+        border-color: rgba($red-accessible-dark, 0.4);
+    }
+}
+
+.run-row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.run-row-time {
+    color: $gray2-default-dark;
+    font-size: 0.75rem;
+}
+
+.run-row-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px * 1.5;
+    font-size: 0.78rem;
+    color: $gray-default-dark;
+
+    strong {
+        color: $light-0;
+    }
+}
+
+.run-row-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.run-timestamp {
+    margin: 0;
+    color: $gray2-default-dark;
+    font-size: 0.75rem;
+}
+
+@keyframes migrations-pulse {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@media only screen and (max-width: 720px) {
+    .migrations-tab {
+        .migration-item-header {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .migration-actions {
+            justify-content: flex-start;
+        }
+
+        .status-filter-wrap {
+            flex: 1 1 100%;
+        }
+
+        .status-filter {
+            flex: 1;
+        }
+    }
+
+    .migration-dialog {
+        max-height: calc(100vh - 8px * 4);
+    }
+
+    .preview-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .migration-definition div {
+        grid-template-columns: 1fr;
+        gap: 2px;
+    }
+}
