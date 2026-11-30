@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import ImageGallery from '../../ImageGallery/ImageGallery';
-import { fetchCollectionPhotosPage } from '../../../firebase/functions/firestore';
+import { fetchCollectionPhotosPage, fetchImages } from '../../../firebase/functions/firestore';
+import { photoMatchesSelectionId } from '../../../utils/selectionGalleryUtils';
 import { addAllFileSizesToMB, validateFileTypes } from '../../../utils/fileUtils';
 import UploadButton from '../../UploadButton/UploadButton';
 import { useDispatch, useSelector } from 'react-redux';
@@ -67,6 +68,7 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
     const [nextOffset, setNextOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [isLoadingLegacySelection, setIsLoadingLegacySelection] = useState(false);
     const activeCollectionRef = useRef(null);
     const collectionDataRef = useRef(null);
 
@@ -334,7 +336,6 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
                 setNextOffset(result.nextOffset);
                 setHasMore(result.hasMore);
                 setUploadTrigger(result.total === 0);
-                console.log("Selected Filenames:", result.photos.filter(img => img.status === 'selected').map(img => img.name).join(', '));
             })
             .catch((error) => {
                 if (cancelled || activeCollectionRef.current !== collectionId) return;
@@ -365,6 +366,28 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
     useEffect(() => {
         setImageUrls(showAllPhotos ? collectionImages : selectedImages);
     }, [showAllPhotos, collectionImages, selectedImages]);
+
+    // Log filenames for every selected photo in this collection. The gallery is
+    // paginated, so fetch the full collection instead of filtering `result`.
+    const handleLogLegacySelection = async () => {
+        setIsLoadingLegacySelection(true);
+        try {
+            const allPhotos = await fetchImages(domain, id, collectionId);
+            const selectedIds = project?.selectedImageIds || [];
+            const selectedFilenames = allPhotos
+                .filter((photo) =>
+                    photo.status === 'selected'
+                    || selectedIds.some((selectionId) => photoMatchesSelectionId(photo, selectionId))
+                )
+                .map((photo) => photo.name)
+                .filter(Boolean);
+            console.log('Legacy Selection Filenames:', selectedFilenames.join(', '));
+        } catch (error) {
+            console.log(error);
+        } finally {
+            setIsLoadingLegacySelection(false);
+        }
+    };
 
     // Handle "Open in Desktop" click
     const handleOpenInDesktopApp = () => {
@@ -486,6 +509,16 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
                 {collectionImages?.length > 0 || imageUrls.length > 0  ? (
 
                     <div className="gallery-header-right">
+                    <div className="open-in">
+                        <button
+                            type="button"
+                            className="lr button secondary"
+                            onClick={handleLogLegacySelection}
+                            disabled={isLoadingLegacySelection}
+                        >
+                            {isLoadingLegacySelection ? 'Loading...' : 'Legacy Selection'}
+                        </button>
+                    </div>
                         
                     { !showAllPhotos ?
                     <>
