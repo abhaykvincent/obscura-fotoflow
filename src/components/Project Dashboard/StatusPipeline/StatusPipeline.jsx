@@ -7,6 +7,11 @@ import './StatusPipeline.scss';
 
 const STAGES = ['Booking', 'Crew', 'Shoot', 'Upload', 'Selection', 'Design', 'Delivery'];
 
+// Auto-scroll sequencing: let layout settle, scroll, then reveal the matching details.
+const AUTO_SCROLL_DELAY_MS = 180;
+const DETAILS_OPEN_DELAY_MS = 140;
+const SCROLL_END_FALLBACK_MS = 700;
+
 // Timezone-safe helper functions for date comparisons
 const isToday = (dateStr) => {
   if (!dateStr) return false;
@@ -44,6 +49,9 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
   const galleriesFromStore = useSelector((s) => s.selectionGalleries?.byProject?.[project?.id] || []);
   const [activeDetailsStage, setActiveDetailsStage] = useState(null);
   const containerRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const stageTabRefs = useRef({});
+  const lastAutoScrolledProjectRef = useRef(null);
 
   const pendingRequest = selectionRequests.find(req => req.projectId === project?.id);
 
@@ -78,6 +86,85 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     return () => document.removeEventListener('mousedown', handleClickOutside);
     
   }, []);
+
+  // Center the latest non-pending workflow stage once per project load, then
+  // reveal its details after the scroll settles. The ref guard keeps subsequent
+  // renders and user scrolling from moving the pipeline again.
+  useEffect(() => {
+    if (!project?.id) return;
+
+    const targetStage = [...STAGES].reverse().find((stage) => getStageDetails(stage).status !== 'pending') || STAGES[0];
+    const container = scrollContainerRef.current;
+    const targetTab = stageTabRefs.current[targetStage];
+    if (!container || !targetTab) return;
+
+    // Drop any stale highlight before moving to the new project's target stage.
+    setActiveDetailsStage((current) => (current === targetStage ? current : null));
+
+    let cancelled = false;
+    let detailsScheduled = false;
+    let scrollTimer = null;
+    let detailsTimer = null;
+    let fallbackTimer = null;
+
+    const clearTimers = () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(detailsTimer);
+      clearTimeout(fallbackTimer);
+    };
+
+    const cancelAutoOpen = () => {
+      cancelled = true;
+      clearTimers();
+    };
+
+    const openDetails = () => {
+      if (cancelled) return;
+      setActiveDetailsStage(targetStage);
+    };
+
+    const handleScrollEnd = () => {
+      if (cancelled || detailsScheduled) return;
+      detailsScheduled = true;
+      clearTimeout(fallbackTimer);
+      detailsTimer = setTimeout(openDetails, DETAILS_OPEN_DELAY_MS);
+    };
+
+    // Any direct interaction cancels the pending highlight so we never override it.
+    container.addEventListener('pointerdown', cancelAutoOpen);
+    container.addEventListener('wheel', cancelAutoOpen, { passive: true });
+    container.addEventListener('touchstart', cancelAutoOpen, { passive: true });
+
+    scrollTimer = setTimeout(() => {
+      if (cancelled || lastAutoScrolledProjectRef.current === project.id) return;
+      lastAutoScrolledProjectRef.current = project.id;
+
+      const containerRect = container.getBoundingClientRect();
+      const tabRect = targetTab.getBoundingClientRect();
+      const centeredLeft = container.scrollLeft
+        + (tabRect.left - containerRect.left)
+        - (containerRect.width - tabRect.width) / 2;
+      const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+
+      container.scrollTo({
+        left: Math.min(Math.max(centeredLeft, 0), maxLeft),
+        behavior: 'smooth',
+      });
+
+      container.addEventListener('scrollend', handleScrollEnd);
+      fallbackTimer = setTimeout(handleScrollEnd, SCROLL_END_FALLBACK_MS);
+    }, AUTO_SCROLL_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimers();
+      container.removeEventListener('pointerdown', cancelAutoOpen);
+      container.removeEventListener('wheel', cancelAutoOpen);
+      container.removeEventListener('touchstart', cancelAutoOpen);
+      container.removeEventListener('scrollend', handleScrollEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id]);
 
   // Safe wrapper to format date inside tooltip
   const formatEventDate = (dateStr) => {
@@ -465,6 +552,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     return (
       <div 
         key={stage} 
+        ref={(el) => { stageTabRefs.current[stage] = el; }}
         className={`pipeline-tab ${isTabActive ? 'active' : ''} ${activeDetailsStage === stage ? 'details-open' : ''}`}
         onClick={handleTabClick}
       >
@@ -476,7 +564,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
 
   return (
     <div className="status-pipeline-container" ref={containerRef}>
-      <div className="status-pipeline-wrapper">
+      <div className="status-pipeline-wrapper" ref={scrollContainerRef}>
         <div className="status-pipeline">
           {STAGES.map(renderTab)}
         </div>
