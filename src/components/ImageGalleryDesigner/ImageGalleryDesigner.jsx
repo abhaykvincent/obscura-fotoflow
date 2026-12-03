@@ -5,7 +5,7 @@ import GallerySections from './GallerySections/GallerySections';
 import { findCollectionById } from '../../utils/CollectionQuery';
 import { fetchSmartGallery, updateSmartGallery, selectSmartGallery, selectSmartGalleryStatus } from '../../app/slices/smartGallerySlice';
 import { selectStudio } from '../../app/slices/studioSlice';
-import { getCoverUrl } from '../../utils/urlUtils';
+import { getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 
 const ImageGalleryDesigner = ({ project, collectionId }) => {
   const dispatch = useDispatch();
@@ -197,6 +197,8 @@ const ImageGalleryDesigner = ({ project, collectionId }) => {
     return <div>No Smart Gallery data available.</div>;
   }
 
+  const coverSource = smartGalleryData.projectCover || getProjectCoverSource(project);
+
   return (
     <div className="image-gallery-designer">
       <div className={`cover-photo-container ${coverSize}`}>
@@ -219,8 +221,8 @@ const ImageGalleryDesigner = ({ project, collectionId }) => {
           </p>
         </div>
         <div className="cover-overlay" style={{ backgroundColor: overlayColor }}></div>
-        {smartGalleryData.projectCover ? (
-          <img src={getCoverUrl(smartGalleryData.projectCover)} alt="Cover" className="cover-photo" style={{ objectPosition: `${(showFocusDialog ? focusPoint.x : focusPoint.x) * 100}% ${(showFocusDialog ? focusPoint.y : focusPoint.y) * 100}%` }} />
+        {coverSource ? (
+          <img src={getCoverUrl(coverSource)} alt="Cover" className="cover-photo" style={{ objectPosition: `${(showFocusDialog ? focusPoint.x : focusPoint.x) * 100}% ${(showFocusDialog ? focusPoint.y : focusPoint.y) * 100}%` }} />
         ) : (
           <div className="cover-photo-placeholder">
             <span>Cover Photo</span>
@@ -236,7 +238,7 @@ const ImageGalleryDesigner = ({ project, collectionId }) => {
               {showFocusDialog && (
                 <div className="focus-dialog">
                   <div className="focus-image-container">
-                    <img src={getCoverUrl(smartGalleryData.projectCover)} alt="Cover" className="focus-image" onClick={handleFocusClick} />
+                    <img src={getCoverUrl(coverSource)} alt="Cover" className="focus-image" onClick={handleFocusClick} />
                     <div className="focus-point" style={{ left: `${focusPoint.x * 100}%`, top: `${focusPoint.y * 100}%` }}></div>
                   </div>
                   <div className="focus-actions">

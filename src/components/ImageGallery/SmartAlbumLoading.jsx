@@ -1,14 +1,16 @@
 import React from 'react';
 import { toTitleCase } from '../../utils/stringUtils';
-import { getCoverUrl } from '../../utils/urlUtils';
+import { getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 
 const SmartAlbumLoading = ({ project, onBack }) => {
+  const coverSource = getProjectCoverSource(project);
+
   const renderContent = () => {
-    if (project?.projectCover) {
+    if (coverSource) {
       return (
         <div className="loading-cover-container">
           <img 
-            src={getCoverUrl(project.projectCover)} 
+            src={getCoverUrl(coverSource)}
             alt="Loading Cover" 
             className="loading-cover"
             style={{ 

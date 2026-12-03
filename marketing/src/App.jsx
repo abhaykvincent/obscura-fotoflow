@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import logo from './assets/img/fotoflow-pro-logo.svg'
 
 const APP_URL = 'https://app.fotoflow.co'
 
@@ -137,19 +138,7 @@ const FAQS = [
 ]
 
 function Logo() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="brand-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#a9dd63" />
-          <stop offset="100%" stopColor="#4d932f" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#brand-grad)" />
-      <rect x="9" y="9" width="14" height="14" rx="4" fill="none" stroke="#0d0d0d" strokeWidth="2.5" />
-      <circle cx="16" cy="16" r="3" fill="#0d0d0d" />
-    </svg>
-  )
+  return <img className="brand-mark" src={logo} alt="FotoFlow" />
 }
 
 export default function App() {

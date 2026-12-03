@@ -387,6 +387,12 @@ export const addUploadedFilesToFirestore = async (domain, projectId, collectionI
             pin: projectData.data().pin || generateMemorablePIN(4),
         };
 
+        // Auto-assign the first uploaded photo as the Project Cover when none is set.
+        const firstPhotoUrl = uploadedFiles[0]?.url;
+        if (!projectData.data().projectCover && firstPhotoUrl) {
+            projectUpdates.projectCover = firstPhotoUrl;
+        }
+
         // Only bump uploadedFilesCount/totalFileSize if createProjectPhoto did NOT
         // already do so. New uploads via handleUpload create Project Photos which
         // increment these counters, so we skip here to avoid double counting.

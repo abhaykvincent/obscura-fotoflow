@@ -9,6 +9,7 @@ import {
   getPhotoThumbnailUrl,
   getCollectionCoverThumbnailUrl,
   getProjectCoverThumbnailUrl,
+  getProjectCoverSource,
 } from './urlUtils';
 
 describe('urlUtils - Image Delivery Gateway', () => {
@@ -174,6 +175,28 @@ describe('urlUtils - Image Delivery Gateway', () => {
         collections: [{ uploadedFiles: [{ url: legacyWeb, thumbUrl: legacyThumb }] }],
       };
       expect(getProjectCoverThumbnailUrl(project)).toBe(legacyThumb);
+    });
+
+    it('falls back to the first collection gallery cover when projectCover is missing', () => {
+      const project = {
+        projectCover: '',
+        collections: [{ galleryCover: legacyWeb }],
+      };
+      expect(getProjectCoverSource(project)).toBe(legacyWeb);
+      expect(getProjectCoverThumbnailUrl(project)).toBe(legacyWeb);
+    });
+
+    it('prefers projectCover over the first collection gallery cover', () => {
+      const project = {
+        projectCover: legacyThumb,
+        collections: [{ galleryCover: legacyWeb }],
+      };
+      expect(getProjectCoverSource(project)).toBe(legacyThumb);
+    });
+
+    it('returns an empty cover when neither source is available', () => {
+      expect(getProjectCoverSource({ projectCover: '', collections: [] })).toBe('');
+      expect(getProjectCoverSource(null)).toBe('');
     });
   });
 });

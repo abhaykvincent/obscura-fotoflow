@@ -1,16 +1,17 @@
 import React from 'react';
 import { toTitleCase } from '../../utils/stringUtils';
-import { getCoverUrl } from '../../utils/urlUtils';
+import { getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 
 const SmartAlbumHeader = ({ galleryData, project, collectionName }) => {
   const { projectCover, focusPoint, overlayColor, coverSize, textPosition } = galleryData;
+  const coverSource = projectCover || getProjectCoverSource(project);
 
   return (
     <>
       <div className="project-header">
-        {projectCover ? (
+        {coverSource ? (
           <img 
-            src={getCoverUrl(projectCover)} 
+            src={getCoverUrl(coverSource)}
             alt="Cover" 
             className="banner cover" 
             loading="lazy"
