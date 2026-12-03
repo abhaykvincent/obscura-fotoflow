@@ -1,5 +1,5 @@
 
-const plans={
+export const plans={
 
     free: {
         type: 'free',
@@ -63,7 +63,7 @@ const plans={
 
 }
 
-const plan = {
+export const plan = {
     name: 'freelancer-0.1TB',
     status: 'active',
     storage: {
@@ -80,7 +80,7 @@ const plan = {
     },
 }
 
-const subscriptions = [
+export const subscriptions = [
     {
         plan: 'free',
         type: 'monthly-0.05TB',

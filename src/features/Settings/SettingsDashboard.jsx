@@ -1,13 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { selectUserStudio } from '../../app/slices/authSlice';
 import BillingHistory from '../BillingHistory/BillingHistory';
 import StudioSettings from './StudioSettings';
 import GallerySettings from './GallerySettings';
 
 function SettingsDashboard({ formData,handleChange }) {
-  const dispatch = useDispatch();
-  const currentStudio = useSelector(selectUserStudio);
   const [activeTab, setActiveTab] = useState(() => {
     return localStorage.getItem('settingsActiveTab') || 'studio';
   });

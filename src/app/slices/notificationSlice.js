@@ -5,7 +5,6 @@ import {
   deleteNotificationFromFirestore,
   createNotificationInFirestore
 } from '../../firebase/functions/notifications';
-import { auth } from '../../firebase/app';
 
 const initialState = {
   data: {

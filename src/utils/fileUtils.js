@@ -1,6 +1,4 @@
 import * as ExifReader from 'exifreader';
-import { db } from '../firebase/app';
-import { doc, updateDoc } from 'firebase/firestore';
 import { bytesToMB } from './storageUnits';
 
 // write function to add all the sizes of importef files array

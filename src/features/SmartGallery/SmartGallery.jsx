@@ -1,17 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import './SmartGallery.scss';
 import { fetchProject } from '../../firebase/functions/firestore';
 import SmartAlbum from '../../components/ImageGallery/SmartAlbum';
-import ProjectExpiredPage from '../../components/ImageGallery/ProjectExpiredPage';
 import ExpiredGallery from '../../components/galleries/ExpiredGallery.tsx';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectIsAuthenticated, selectUser, selectUserStudio } from '../../app/slices/authSlice';
-import { selectStudioAdminSettings } from '../../app/slices/adminSettingsSlice';
 import { selectGalleryStudio, selectGalleryStudioLoading, fetchGalleryStudio } from '../../app/slices/studioSlice';
 import { toTitleCase } from '../../utils/stringUtils';
 import { setUserType, trackEvent } from '../../analytics/utils';
-import { LoadingLight } from '../../components/Loading/Loading';
 import { fetchCollectionStatus } from '../../firebase/functions/firestore';
 import { getImageUrlByQuality, getCollectionCoverThumbnailUrl, getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 import { isPinValid } from '../../utils/pinUtils';
@@ -28,8 +25,6 @@ export default function SmartGallery() {
   const user = useSelector(selectUser);
   const studio = useSelector(selectGalleryStudio);
   const studioLoading = useSelector(selectGalleryStudioLoading);
-  const { settings } = useSelector(selectStudioAdminSettings);
-  const tagline = settings?.gallery?.galleryTagline;
   const [loading, setLoading] = useState(true);
   const [project, setProject] = useState(null);
   const [isArchived, setIsArchived] = useState(false);
@@ -204,7 +199,7 @@ export default function SmartGallery() {
     }
   }, [project, collectionId]);
 
-  const handleDownloadAll = async () => {
+  const handleDownloadAll = useCallback(async () => {
     if (!project || isDownloading) return;
 
     // Check project age (90 days limit)
@@ -231,19 +226,20 @@ export default function SmartGallery() {
         // Legacy model: uploadedFiles[].
         const files = collection.uploadedFiles || [];
         
-        const filePromises = files.map(async (file) => {
+        const downloadResults = await Promise.all(files.map(async (file) => {
           try {
             const webUrl = getImageUrlByQuality(file.url, 'web');
             const response = await fetch(webUrl);
             const blob = await response.blob();
             folder.file(file.name, blob);
-            totalFiles++;
+            return true;
           } catch (err) {
             console.error(`Failed to download ${file.name}:`, err);
+            return false;
           }
-        });
-        
-        await Promise.all(filePromises);
+        }));
+
+        totalFiles += downloadResults.filter(Boolean).length;
       }
 
       if (totalFiles === 0) {
@@ -267,7 +263,7 @@ export default function SmartGallery() {
     } finally {
       setIsDownloading(false);
     }
-  };
+  }, [project, isDownloading, visibleCollections, projectId, dispatch]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -278,16 +274,7 @@ export default function SmartGallery() {
       // Remove the search param from URL to prevent multiple triggers on reload
       navigate(location.pathname, { replace: true });
     }
-  }, [location.search, isClientAuthenticated, visibleCollections, isDownloading, navigate, location.pathname]);
-
-  const handleDownloadClick = (e) => {
-    e.preventDefault();
-    if (!isClientAuthenticated) {
-      navigate(`/${studioName}/smart-gallery/${projectId}/download/pin`);
-    } else {
-      handleDownloadAll();
-    }
-  };
+  }, [location.search, isClientAuthenticated, visibleCollections, isDownloading, navigate, location.pathname, handleDownloadAll]);
 
   const coverSource = getProjectCoverSource(project);
 

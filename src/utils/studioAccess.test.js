@@ -4,7 +4,7 @@ describe('studioAccess Evaluator', () => {
   const futureDate = '2099-12-31';
   const pastDate = '2020-01-01';
 
-  test('Test A — Valid studio: active studio + active subscription + future endDate', () => {
+  test('A — Valid studio: active studio + active subscription + future endDate', () => {
     const studio = { status: 'active', domain: 'test-studio' };
     const subscription = {
       status: 'active',
@@ -18,7 +18,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test B — Expired subscription: active studio + active subscription + past endDate', () => {
+  test('B — Expired subscription: active studio + active subscription + past endDate', () => {
     const studio = { status: 'active', domain: 'test-studio' };
     const subscription = {
       status: 'active',
@@ -32,7 +32,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test C — Suspended studio: suspended studio + active subscription + future endDate', () => {
+  test('C — Suspended studio: suspended studio + active subscription + future endDate', () => {
     const studio = { status: 'suspended', domain: 'test-studio' };
     const subscription = {
       status: 'active',
@@ -46,7 +46,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test D — Inactive studio: inactive studio + active subscription + future endDate', () => {
+  test('D — Inactive studio: inactive studio + active subscription + future endDate', () => {
     const studio = { status: 'inactive', domain: 'test-studio' };
     const subscription = {
       status: 'active',
@@ -60,7 +60,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test E — Suspended + expired: manual suspension takes precedence', () => {
+  test('E — Suspended + expired: manual suspension takes precedence', () => {
     const studio = { status: 'suspended', domain: 'test-studio' };
     const subscription = {
       status: 'active',
@@ -74,7 +74,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test F — No subscription: studio without subscription record', () => {
+  test('F — No subscription: studio without subscription record', () => {
     const studio = { status: 'active', domain: 'test-studio' };
     const access = getStudioAccessState(studio, null);
     expect(access).toEqual({
@@ -84,7 +84,7 @@ describe('studioAccess Evaluator', () => {
     });
   });
 
-  test('Test G — Missing endDate: legacy subscription without dates.endDate does not lock out', () => {
+  test('G — Missing endDate: legacy subscription without dates.endDate does not lock out', () => {
     const studio = { status: 'active', domain: 'test-studio' };
     const subscription = {
       status: 'active',

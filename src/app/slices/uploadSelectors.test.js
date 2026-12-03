@@ -1,9 +1,4 @@
 import {
-    selectUploadSession,
-    selectUploadStatus,
-    selectUploadFilesMap,
-    selectUploadFilesArray,
-    selectFileProgress,
     selectSessionProgress,
     selectSessionBytes,
     selectCompletedFiles,

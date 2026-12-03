@@ -4,8 +4,6 @@ import {
   encodeStoragePath,
   extractStoragePath,
   swapQualityPrefix,
-  isEmulatorUrl,
-  isNonStorageUrl,
   DEFAULT_CDN_BASE_URL,
 } from './cdnUrl';
 

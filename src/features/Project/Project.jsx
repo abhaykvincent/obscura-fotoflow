@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -27,7 +27,6 @@ import AddCrewModal from '../../components/Modal/AddCrew';
 
 import './Project.scss';
 import './ArchiveBanner.scss';
-import { ProjectPageCoverImages } from '../../components/ProjectPageCover/ProjectPageCoverImages';
 import { isProduction } from '../../analytics/utils';
 import { selectStudio } from '../../app/slices/studioSlice';
 
@@ -43,8 +42,6 @@ export default function Project() {
   const projectsStatus = useSelector(selectProjectsStatus);
   const studio = useSelector(selectStudio);
   const [project, setProject] = useState(null);
-  const [pinText, setPinText] = useState('');
-  const [pinIconClass, setPinIconClass] = useState('hide');
   const [selectedEventId, setSelectedEventId] = useState('');
   
 
@@ -79,25 +76,10 @@ export default function Project() {
         console.log(`%c 🔥 Project`, `color: ${color}; font-weight: bold;`,project);
     }
       document.title = `${project.name}'s ${project.type} | ${defaultStudio.name}`;
-      setPinText(project.pin);
-      
+
       updateProjectLastOpenedInFirestore(domain, project.id);
     }
   }, [project, domain, defaultStudio.name]);
-
-  const handlePinCopy = () => {
-    navigator.clipboard.writeText(project?.pin).then(() => {
-      setPinIconClass('copying');
-      setPinText('Copied');
-
-      setTimeout(() => {
-        setPinIconClass('');
-        setPinText(project.pin);
-      }, 2000);
-    });
-  };
-
-  
 
   const handleDeleteProject = () => {
     const bucketUrl= studio.bucketUrl

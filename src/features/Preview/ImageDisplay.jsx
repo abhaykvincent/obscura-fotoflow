@@ -53,7 +53,7 @@ function ImageDisplay({ image, direction, paginate, closePreview, collectionId, 
       setIsHighResLoaded(true);
       if (onCurrentLoad) onCurrentLoad();
     };
-  }, [image.url, scale, controls, x, y, onCurrentLoad]);
+  }, [image, scale, controls, x, y, onCurrentLoad]);
 
   // Gestures (Swipe / Dismiss) - Applied to Wrapper
   const handleWrapperDragEnd = (e, { offset, velocity }) => {
