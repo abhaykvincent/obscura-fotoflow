@@ -10,6 +10,7 @@ import ProjectExpiration from '../../ProjectExpiration/ProjectExpiration';
 
 function ProjectCardRedefined({ project, type }) {
     const defaultStudio = useSelector(selectUserStudio);
+    const coverThumbnailUrl = getProjectCoverThumbnailUrl(project);
 
     const statusColor = useMemo(() => {
         if (project.storage?.status === 'archive') return 'grey';
@@ -31,7 +32,7 @@ function ProjectCardRedefined({ project, type }) {
             <div className="card-image-wrapper">
                 <div className="card-image"
                     style={{
-                        backgroundImage: project.projectCover ? `url(${getProjectCoverThumbnailUrl(project).replace(/\(/g, '%28').replace(/\)/g, '%29')})` : '',
+                        backgroundImage: coverThumbnailUrl ? `url(${coverThumbnailUrl.replace(/\(/g, '%28').replace(/\)/g, '%29')})` : '',
                     }}
                 />
                 <div className="card-overlay">

@@ -10,7 +10,7 @@ import { updateProjectCover, updateProjectName } from "../../app/slices/projects
 import { convertMegabytes, truncateMiddle, truncateUrl } from "../../utils/stringUtils";
 import { bytesToMB } from "../../utils/storageUnits";
 import { ProjectStatus } from "../Project/ProjectStatus/ProjectStatus";
-import { getGalleryURL, getCoverUrl } from "../../utils/urlUtils";
+import { getGalleryURL, getCoverUrl, getProjectCoverSource } from "../../utils/urlUtils";
 import CopyButton from "../CopyButton/CopyButton";
 import { getCdnUrl } from "../../utils/cdnUrl";
 import { getStorageForDomain } from "../../utils/uploadOperations";
@@ -23,6 +23,7 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
     const currentStudio = useSelector(selectUserStudio);
     const domain = useSelector(selectDomain);
     const studio = useSelector(selectStudio);
+    const coverSource = getProjectCoverSource(project);
 
     const [focusPoint, setFocusPoint] = useState( project?.focusPoint);
     const [focusPointLocal, setFocusPointLocal] = useState(project?.focusPoint);
@@ -123,12 +124,12 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
     
     return (
         <div
-            className={`project-page-cover project-cover ${isSetFocusButton ? "focus-button-active" : ""} ${project?.projectCover || project?.projectCover.length > 0 ? "cover-show" : "cover-hide"}`}
+            className={`project-page-cover project-cover ${isSetFocusButton ? "focus-button-active" : ""} ${coverSource ? "cover-show" : "cover-hide"}`}
         >
-            {project?.projectCover ? (
+            {coverSource ? (
                 <div className="project-cover-image">
                     <img  
-                        src={getCoverUrl(project?.projectCover)} 
+                        src={getCoverUrl(coverSource)}
                         loading="lazy"
                         style={{ height: '100%', width: 'auto', objectFit: 'cover' }} 
                     />
@@ -259,7 +260,7 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
                 <div className="cover-tools" />
             )}
 
-            {isSetFocusButton && project?.projectCover && (
+            {isSetFocusButton && coverSource && (
                 <div
                     className="focus-indicator"
                     style={{
