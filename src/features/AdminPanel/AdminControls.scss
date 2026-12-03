@@ -59,7 +59,7 @@
                 transition-duration: 0.1s;
                 transition-timing-function: ease-out;
                 cursor: pointer;
-                transform: scale(1);
+                transform: scale(0.9);
 
                 &:hover {
                     background-color: $dark-2;
@@ -73,19 +73,23 @@
                 &.active {
                     color: $light-0;
                     background-color: $dark-4;
-                    border: 1px solid $gray5-accessible-dark;
-                    border-top: 1px solid $gray3-accessible-dark;
-                    border-left: 1px solid $gray3-accessible-dark;
+                    border: 1px solid $gray2-accessible-dark;
+                    border-top: 1px solid $gray4-accessible-dark;
+                    border-left: 1px solid $gray2-accessible-dark;
                     border-bottom: 1px solid $gray5-accessible-dark;
-                    border-radius: 8px !important;
+                    border-radius: 8px*3 !important;
+                    corner-shape: squircle;
                     box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
-                    transform: scale(1.1);
+                    transform: scale(1.2);
                     transition-duration: 0.05s;
+                    transition-delay: 0.05s;
                     transition-timing-function: ease-in;
                     z-index: 10;
 
                     &:hover {
                         transition-duration: 0.1s;
+                        transition-delay: 0.05s;
+
                     }
                 }
             }
