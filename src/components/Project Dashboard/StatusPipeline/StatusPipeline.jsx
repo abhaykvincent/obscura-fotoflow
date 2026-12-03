@@ -7,6 +7,11 @@ import './StatusPipeline.scss';
 
 const STAGES = ['Booking', 'Crew', 'Shoot', 'Upload', 'Selection', 'Design', 'Delivery'];
 
+// Auto-scroll sequencing: let layout settle, scroll, then reveal the matching details.
+const AUTO_SCROLL_DELAY_MS = 180;
+const DETAILS_OPEN_DELAY_MS = 140;
+const SCROLL_END_FALLBACK_MS = 700;
+
 // Timezone-safe helper functions for date comparisons
 const isToday = (dateStr) => {
   if (!dateStr) return false;
@@ -82,8 +87,9 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     
   }, []);
 
-  // Center the latest non-pending workflow stage once per project load. The ref
-  // guard keeps subsequent renders and user scrolling from moving the pipeline again.
+  // Center the latest non-pending workflow stage once per project load, then
+  // reveal its details after the scroll settles. The ref guard keeps subsequent
+  // renders and user scrolling from moving the pipeline again.
   useEffect(() => {
     if (!project?.id) return;
 
@@ -92,8 +98,45 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     const targetTab = stageTabRefs.current[targetStage];
     if (!container || !targetTab) return;
 
-    const frame = requestAnimationFrame(() => {
-      if (lastAutoScrolledProjectRef.current === project.id) return;
+    // Drop any stale highlight before moving to the new project's target stage.
+    setActiveDetailsStage((current) => (current === targetStage ? current : null));
+
+    let cancelled = false;
+    let detailsScheduled = false;
+    let scrollTimer = null;
+    let detailsTimer = null;
+    let fallbackTimer = null;
+
+    const clearTimers = () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(detailsTimer);
+      clearTimeout(fallbackTimer);
+    };
+
+    const cancelAutoOpen = () => {
+      cancelled = true;
+      clearTimers();
+    };
+
+    const openDetails = () => {
+      if (cancelled) return;
+      setActiveDetailsStage(targetStage);
+    };
+
+    const handleScrollEnd = () => {
+      if (cancelled || detailsScheduled) return;
+      detailsScheduled = true;
+      clearTimeout(fallbackTimer);
+      detailsTimer = setTimeout(openDetails, DETAILS_OPEN_DELAY_MS);
+    };
+
+    // Any direct interaction cancels the pending highlight so we never override it.
+    container.addEventListener('pointerdown', cancelAutoOpen);
+    container.addEventListener('wheel', cancelAutoOpen, { passive: true });
+    container.addEventListener('touchstart', cancelAutoOpen, { passive: true });
+
+    scrollTimer = setTimeout(() => {
+      if (cancelled || lastAutoScrolledProjectRef.current === project.id) return;
       lastAutoScrolledProjectRef.current = project.id;
 
       const containerRect = container.getBoundingClientRect();
@@ -107,9 +150,19 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
         left: Math.min(Math.max(centeredLeft, 0), maxLeft),
         behavior: 'smooth',
       });
-    });
 
-    return () => cancelAnimationFrame(frame);
+      container.addEventListener('scrollend', handleScrollEnd);
+      fallbackTimer = setTimeout(handleScrollEnd, SCROLL_END_FALLBACK_MS);
+    }, AUTO_SCROLL_DELAY_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimers();
+      container.removeEventListener('pointerdown', cancelAutoOpen);
+      container.removeEventListener('wheel', cancelAutoOpen);
+      container.removeEventListener('touchstart', cancelAutoOpen);
+      container.removeEventListener('scrollend', handleScrollEnd);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id]);
 
