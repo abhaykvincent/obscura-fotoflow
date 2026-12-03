@@ -44,6 +44,9 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
   const galleriesFromStore = useSelector((s) => s.selectionGalleries?.byProject?.[project?.id] || []);
   const [activeDetailsStage, setActiveDetailsStage] = useState(null);
   const containerRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const stageTabRefs = useRef({});
+  const lastAutoScrolledProjectRef = useRef(null);
 
   const pendingRequest = selectionRequests.find(req => req.projectId === project?.id);
 
@@ -78,6 +81,37 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     return () => document.removeEventListener('mousedown', handleClickOutside);
     
   }, []);
+
+  // Center the latest non-pending workflow stage once per project load. The ref
+  // guard keeps subsequent renders and user scrolling from moving the pipeline again.
+  useEffect(() => {
+    if (!project?.id) return;
+
+    const targetStage = [...STAGES].reverse().find((stage) => getStageDetails(stage).status !== 'pending') || STAGES[0];
+    const container = scrollContainerRef.current;
+    const targetTab = stageTabRefs.current[targetStage];
+    if (!container || !targetTab) return;
+
+    const frame = requestAnimationFrame(() => {
+      if (lastAutoScrolledProjectRef.current === project.id) return;
+      lastAutoScrolledProjectRef.current = project.id;
+
+      const containerRect = container.getBoundingClientRect();
+      const tabRect = targetTab.getBoundingClientRect();
+      const centeredLeft = container.scrollLeft
+        + (tabRect.left - containerRect.left)
+        - (containerRect.width - tabRect.width) / 2;
+      const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+
+      container.scrollTo({
+        left: Math.min(Math.max(centeredLeft, 0), maxLeft),
+        behavior: 'smooth',
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id]);
 
   // Safe wrapper to format date inside tooltip
   const formatEventDate = (dateStr) => {
@@ -465,6 +499,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     return (
       <div 
         key={stage} 
+        ref={(el) => { stageTabRefs.current[stage] = el; }}
         className={`pipeline-tab ${isTabActive ? 'active' : ''} ${activeDetailsStage === stage ? 'details-open' : ''}`}
         onClick={handleTabClick}
       >
@@ -476,7 +511,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
 
   return (
     <div className="status-pipeline-container" ref={containerRef}>
-      <div className="status-pipeline-wrapper">
+      <div className="status-pipeline-wrapper" ref={scrollContainerRef}>
         <div className="status-pipeline">
           {STAGES.map(renderTab)}
         </div>
