@@ -99,8 +99,7 @@ export const createDummyProjectsInFirestore = async (domain, n = 5) => {
             const images = Array.from({ length: numImages }, (_, imgIdx) => {
                 const isSelected = Math.random() > 0.7; // 30% chance of being selected
                 const imgUrl = `https://picsum.photos/seed/${coll.id}-${imgIdx}/1200/800`;
-                if (!firstImageUrl) firstImageUrl = imgUrl;
-                
+
                 return {
                     name: `image-${imgIdx}.jpg`,
                     url: imgUrl,
@@ -111,6 +110,10 @@ export const createDummyProjectsInFirestore = async (domain, n = 5) => {
                     status: isSelected ? 'selected' : 'unselected'
                 };
             });
+
+            if (!firstImageUrl && images.length > 0) {
+                firstImageUrl = images[0].url;
+            }
 
             coll.filesCount = numImages;
             coll.galleryCover = images[0].url;

@@ -2,16 +2,13 @@
 
 // Studio
 import { db } from "../app";
-import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, updateDoc, arrayUnion, increment, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, getDoc, setDoc, updateDoc, query, where } from "firebase/firestore";
 
-import { generateMemorablePIN, generateRandomString, toKebabCase, toTitleCase} from "../../utils/stringUtils";
+import { generateRandomString } from "../../utils/stringUtils";
 import { bytesToMB, BYTES_PER_MB } from "../../utils/storageUnits";
 import { isProduction } from "../../analytics/utils";
-import { createAsyncThunk } from "@reduxjs/toolkit";
-import { fetchCurrentSubscription } from "../../app/slices/studioSlice";
-import { changeSubscriptionPlan, createInvoice } from "./subscription";
+import { createInvoice } from "./subscription";
 import { restoreProjectFromArchive } from "./project-firestore";
-import { version } from "jszip";
 
 
 

@@ -21,11 +21,10 @@
  */
 
 import { db } from '../app';
-import { doc, collection, getDocs, getDoc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
+import { doc, collection, getDocs, getDoc, updateDoc } from 'firebase/firestore';
 import {
     createProjectPhoto,
     addPhotoToCollection,
-    fetchProjectPhotoById,
     legacyPhotoToPhotoInput,
 } from './photo-firestore';
 
@@ -271,9 +270,9 @@ export const verifyMigration = async (domain, projectId) => {
 
         photoIds.forEach((pid) => uniquePhotoIds.add(pid));
 
-        legacyFiles.forEach((f) => {
+        for (const f of legacyFiles) {
             totalStorageSize += f.originalSize || f.size || 0;
-        });
+        }
     }
 
     // Count canonical Project Photos

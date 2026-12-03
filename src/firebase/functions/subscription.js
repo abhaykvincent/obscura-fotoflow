@@ -482,8 +482,6 @@ async function generateInvoiceId(studioId,newPlan) {
 
     // Query existing invoices for this studio on this month to determine sequence
     const invoicesRef = collection(db, 'invoices');
-    const startOfMonth = `${now.getFullYear()}-${month}-01T00:00:00.000Z`;
-    const endOfMonth = `${now.getFullYear()}-${month}-${new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()}T23:59:59.999Z`;
     const q = query(
       invoicesRef
     );

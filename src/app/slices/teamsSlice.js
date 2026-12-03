@@ -1,8 +1,6 @@
 // slices/authSlice.js
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { fullAccess, teams as teamsData} from '../../data/teams';
-import { addBudgetToFirestore, addCollectionToFirestore, addCrewToFirestore, addEventToFirestore, addExpenseToFirestore, addPaymentToFirestore, addProjectToStudio, deleteCollectionFromFirestore, fetchProjectsFromFirestore } from '../../firebase/functions/firestore';
-import { showAlert } from './alertSlice';
+import { teams as teamsData} from '../../data/teams';
 
 const initialState = {
   data: teamsData,

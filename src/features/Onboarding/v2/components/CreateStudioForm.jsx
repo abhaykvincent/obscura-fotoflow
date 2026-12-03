@@ -4,7 +4,7 @@ import { openModal } from '../../../../app/slices/modalSlice';
 import { showLoading } from '../../../../app/slices/loadingSlice';
 
 const CreateStudioForm = ({ user, formData, studioName, updateFormData, onNext, errors, isDomainAvailable, isCheckingDomain, disabled, validateStudioForm, validateAllSetForm }) => {
-    const [suggestSubDomains, setSuggestSubDomains] = useState(['-studio', '-photography', '-weddings']);
+    const [suggestSubDomains] = useState(['-studio', '-photography', '-weddings']);
     const [isSuggestionsAvailable, setIsSuggestionsAvailable] = useState(false);
     const dispatch = useDispatch();
 

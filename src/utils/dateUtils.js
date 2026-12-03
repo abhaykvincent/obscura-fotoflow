@@ -46,7 +46,6 @@ export function formatInvitationDate(dateInput) {
   if (diffInDays === -1) return 'Yesterday';
 
   // Create a date string with bolded day of the week, day, and month
-  const weekday = `<span class="bold">${date.toLocaleDateString(undefined, { weekday: 'long' })}</span>`;
   const day = `<span class="bold day">${date.getDate()}</span>`;
   const month = `<span class="bold month">${date.toLocaleString(undefined, { month: 'long' }).toUpperCase()}</span>`;
   const year = `<span class="bold year">${date.getFullYear()}</span>`;

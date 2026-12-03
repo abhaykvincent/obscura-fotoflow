@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { updateGalleryTagline, updateStudioLogo, updateStudio, updateStudioStatus } from '../../firebase/functions/studios';
+import { updateGalleryTagline, updateStudio, updateStudioStatus } from '../../firebase/functions/studios';
 import { uploadStudioLogo } from '../../utils/uploadOperations';
 import { 
     fetchPricingGroups, 
