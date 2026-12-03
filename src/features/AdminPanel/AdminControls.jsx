@@ -11,7 +11,6 @@ const ROLES_TABS = {
     MARKETING: 'marketing',
     VIEWER: 'viewer',
 };
-
 function AdminControls({ selectedRole, onRoleChange }) {
     const handleRoleChange = useCallback((role) => {
         onRoleChange(role);

@@ -65,8 +65,9 @@ const ANALYTICS_TABS = [
 ];
 
 const DEVELOPER_TABS = [
-    ...ADMIN_TABS,
     { id: 'migrations', icon: 'history', label: 'Migrations' },
+    { id: 'support', icon: 'ticket', label: 'Support' },
+    { id: 'ai-ticket', icon: 'ai', label: 'AI Ticket' },
 ];
 
 const getTabsForRole = (role) => {
