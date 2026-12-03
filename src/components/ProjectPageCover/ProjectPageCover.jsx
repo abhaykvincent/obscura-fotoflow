@@ -220,7 +220,7 @@ export const ProjectCover = ({ project, projectDashboardView, setProjectDashboar
                                     <div className="cover-info project-size">
                                         <div className="icon-show selected"></div>
                                         <p>
-                                            {project?.selectedFilesCount} <span>Selected</span>
+                                            {project?.selectedImageIds?.length || 0} <span>Selected</span>
                                         </p>
                                     </div>
                                 )}

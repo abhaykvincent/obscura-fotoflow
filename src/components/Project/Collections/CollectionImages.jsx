@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import ImageGallery from '../../ImageGallery/ImageGallery';
-import { fetchCollectionPhotosPage } from '../../../firebase/functions/firestore';
+import { fetchCollectionPhotosPage, fetchImages } from '../../../firebase/functions/firestore';
 import { addAllFileSizesToMB, validateFileTypes } from '../../../utils/fileUtils';
 import UploadButton from '../../UploadButton/UploadButton';
 import { useDispatch, useSelector } from 'react-redux';
@@ -27,11 +27,24 @@ import { getOperatingSystem } from '../../../utils/generalUtils';
 import TimelineGallery from '../../../features/TimelineGallery/TimelineGallery';
 import useAdminAuth from '../../../hooks/useAdminAuth';
 
-const applySelectionStatus = (images, selectedIds = []) =>
-    images.map((img) => ({
+const matchesSelection = (image, selectedSet) => [
+    image.photoId,
+    image.fileId,
+    image.id,
+    image.url,
+    image.name
+].some((identifier) => identifier && selectedSet.has(identifier));
+
+const applySelectionStatus = (images, selectedIds = []) => {
+    const selectedSet = new Set(selectedIds);
+
+    return images.map((img) => ({
         ...img,
-        status: selectedIds.includes(img.url) ? 'selected' : (img.status === 'selected' ? 'none' : img.status)
+        status: matchesSelection(img, selectedSet)
+            ? 'selected'
+            : (img.status === 'selected' ? 'none' : img.status)
     }));
+};
 
 const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
     const projectCollectionRef = useRef(null);
@@ -54,6 +67,9 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
 
     // Files
     const [collectionImages, setCollectionImages] = useState([]);
+    // Complete collection (all pages) used for selection totals and exports.
+    // Paginated rendering still reads only `collectionImages`.
+    const [allCollectionPhotos, setAllCollectionPhotos] = useState([]);
     const [imageUrls, setImageUrls] = useState([]);
     const [selectedImages, setSelectedImages] = useState([]);
     const [isPhotosImported, setIsPhotosImported] = useState(false);
@@ -317,6 +333,7 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
         collectionDataRef.current = null;
         setShowAllPhotos(true);
         setCollectionImages([]);
+        setAllCollectionPhotos([]);
         setImageUrls([]);
         setSelectedImages([]);
         setTotalPhotos(0);
@@ -348,11 +365,36 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
         };
     }, [collectionId, domain, id, project.name, size]);
 
-    // Selections are project-owned; derive them from the loaded photos.
+    // Fetch the complete collection for selection totals and desktop export.
+    // This is independent of pagination: the All Photos gallery keeps rendering
+    // only the pages it has loaded.
     useEffect(() => {
-        const selectedIds = project?.selectedImageIds || [];
-        setSelectedImages(collectionImages.filter((image) => selectedIds.includes(image.url)));
-    }, [collectionImages, project?.selectedImageIds]);
+        let cancelled = false;
+
+        fetchImages(domain, id, collectionId)
+            .then((photos) => {
+                if (!cancelled && activeCollectionRef.current === collectionId) {
+                    setAllCollectionPhotos(photos);
+                }
+            })
+            .catch((error) => {
+                console.error('Failed to fetch complete collection:', error);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [domain, id, collectionId]);
+
+    // Selections are project-owned; intersect them with this collection's
+    // complete photo list so other collections' selections are excluded.
+    useEffect(() => {
+        const selectedSet = new Set(project?.selectedImageIds || []);
+
+        setSelectedImages(
+            allCollectionPhotos.filter((image) => matchesSelection(image, selectedSet))
+        );
+    }, [allCollectionPhotos, project?.selectedImageIds]);
 
     // Update parent selected count
     useEffect(() => {
@@ -376,7 +418,11 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
               ))
             return;
         }
-        const selectedFilenames = selectedImages.map((image) => image.name).join(', ');
+        const selectedFilenames = [...new Set(
+            selectedImages
+                .map((image) => image.name)
+                .filter(Boolean)
+        )].join(', ');
         navigator.clipboard.writeText(selectedFilenames).then(() => {
             setCopyStatus('Copied');
             setTimeout(() => setCopyStatus('Desktop'), 2000);
