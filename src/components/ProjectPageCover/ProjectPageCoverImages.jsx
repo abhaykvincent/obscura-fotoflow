@@ -10,7 +10,7 @@ import { updateProjectCover, updateProjectName } from "../../app/slices/projects
 import { convertMegabytes } from "../../utils/stringUtils";
 import { getStorageForDomain } from "../../utils/uploadOperations";
 import { selectStudio } from "../../app/slices/studioSlice";
-import { getCoverUrl } from "../../utils/urlUtils";
+import { getCoverUrl, getProjectCoverSource } from "../../utils/urlUtils";
 import { getCdnUrl } from "../../utils/cdnUrl";
 
 export const ProjectPageCoverImages = ({ project }) => {
@@ -18,6 +18,7 @@ export const ProjectPageCoverImages = ({ project }) => {
     const currentStudio = useSelector(selectUserStudio);
     const domain = useSelector(selectDomain);
     const studio = useSelector(selectStudio);
+    const coverSource = getProjectCoverSource(project);
 
     const [focusPoint, setFocusPoint] = useState( project?.focusPoint);
     const [focusPointLocal, setFocusPointLocal] = useState(project?.focusPoint);
@@ -117,8 +118,8 @@ export const ProjectPageCoverImages = ({ project }) => {
 
     const getAllImages = () => {
         let images = [];
-        if (project?.projectCover) {
-            images.push(project.projectCover);
+        if (coverSource) {
+            images.push(coverSource);
         }
         if (project?.collections) {
             project.collections.forEach(collection => {
@@ -133,7 +134,7 @@ export const ProjectPageCoverImages = ({ project }) => {
     
     return (
         <div
-            className={`project-page-cover ${isSetFocusButton ? "focus-button-active" : ""} ${project?.projectCover || allImages.length > 0 ? "cover-show" : "cover-hide"}`}
+            className={`project-page-cover ${isSetFocusButton ? "focus-button-active" : ""} ${allImages.length > 0 ? "cover-show" : "cover-hide"}`}
         >
             <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'flex', overflowX: 'auto', scrollbarWidth: 'none' }}>
                 {allImages.map((image, i) => (
@@ -169,7 +170,7 @@ export const ProjectPageCoverImages = ({ project }) => {
                     >Save</div> */}
                 </div>
             }
-            {isSetFocusButton && project?.projectCover && (
+            {isSetFocusButton && coverSource && (
                 <div
                     className="focus-indicator"
                     style={{
