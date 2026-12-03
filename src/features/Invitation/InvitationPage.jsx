@@ -13,6 +13,7 @@ import { selectDomain } from '../../app/slices/authSlice.js';
 import { openModal } from '../../app/slices/modalSlice.js';
 import { showAlert } from '../../app/slices/alertSlice.js';
 import { delay } from '../../utils/generalUtils.js';
+import { getProjectCoverSource } from '../../utils/urlUtils.js';
 
 const InvitationPage = () => {
   const dispatch= useDispatch();
@@ -39,7 +40,7 @@ const InvitationPage = () => {
     // Set the events based on project.type
       setInvitationData((prevData) => ({
         ...prevData,
-        coverPhoto: project?.projectCover,
+        coverPhoto: getProjectCoverSource(project),
         events: project?.invitation?.events || [],
         context:project?.context,
         groomName: project?.invitation?.groomName,

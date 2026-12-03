@@ -29,7 +29,7 @@ import Alert from '../../components/Alert/Alert';
 import { requestSelectionReset } from '../../app/slices/selectionRequestSlice';
 import { updateCollectionStatus } from '../../app/slices/projectsSlice';
 import { usePersistentSelection } from '../../hooks/usePersistentSelection';
-import { getCoverUrl } from '../../utils/urlUtils';
+import { getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 import {
   normalizeGallery,
   getPhotoKey,
@@ -686,6 +686,7 @@ export default function Selection() {
 
   if (!project || initialLoad || galleryLoading) return null;
 
+  const coverSource = getProjectCoverSource(project);
   const showGalleryProgress = galleryMode && viewGallery;
   const totalCount = project.uploadedFilesCount || eligiblePhotos.length;
 
@@ -702,7 +703,7 @@ export default function Selection() {
         <Link to={`/${studioName}/smart-gallery/${project.id}`} className="button back-btn icon back">
           Back to Gallery
         </Link>
-        <img className="banner" src={getCoverUrl(project?.projectCover) || ''} alt="Banner" />
+        <img className="banner" src={getCoverUrl(coverSource) || ''} alt="Banner" />
         <div className="gallery-info">
           <h1 className="projet-name">{toTitleCase(project.name)}</h1>
           {galleryMode && viewGallery && <p className="gallery-subtitle">{viewGallery.name}</p>}

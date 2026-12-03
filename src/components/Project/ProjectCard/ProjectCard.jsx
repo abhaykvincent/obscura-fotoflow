@@ -9,6 +9,7 @@ import ProjectExpiration from '../../ProjectExpiration/ProjectExpiration';
 
 function ProjectCard({project,type}) {   
   const defaultStudio = useSelector(selectUserStudio)
+  const coverThumbnailUrl = getProjectCoverThumbnailUrl(project);
   return (
     <Link className={`project 
         ${project.id} 
@@ -22,9 +23,9 @@ function ProjectCard({project,type}) {
         <div className="cover-wrap">
             <div className="project-cover"
             style={{
-                backgroundImage: project.projectCover ? `url(${getProjectCoverThumbnailUrl(project).replace(/\(/g, '%28').replace(/\)/g, '%29')})` : '',
-                backgroundSize: project.projectCover ? 'cover' : '',
-                backgroundBlendMode: project.projectCover ? '' : 'soft-light',
+                backgroundImage: coverThumbnailUrl ? `url(${coverThumbnailUrl.replace(/\(/g, '%28').replace(/\)/g, '%29')})` : '',
+                backgroundSize: coverThumbnailUrl ? 'cover' : '',
+                backgroundBlendMode: coverThumbnailUrl ? '' : 'soft-light',
             }}
             />
         </div>

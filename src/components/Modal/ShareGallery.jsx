@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { closeModal, closeModalWithAnimation, openModal, selectModal } from '../../app/slices/modalSlice';
 import { selectDomain } from '../../app/slices/authSlice';
 import { useLocation } from 'react-router';
-import { extractDomain, getGalleryURL, getCoverUrl } from '../../utils/urlUtils';
+import { extractDomain, getGalleryURL, getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 import CopyButton from '../CopyButton/CopyButton';
 import { useModalFocus } from '../../hooks/modalInputFocus';
 import { showAlert } from '../../app/slices/alertSlice';
@@ -142,7 +142,7 @@ function ShareGallery({project }) {
             {/* map project collections and render it with a check box to select galleries to share */}
             <div className="share-project-details">
               <div className="project-cover">
-                <img src={getCoverUrl(project?.projectCover) || '/images/default-cover.jpg'} alt="Project Cover" />
+                <img src={getCoverUrl(getProjectCoverSource(project)) || '/images/default-cover.jpg'} alt="Project Cover" />
               </div>
               <div className="gallery-details">
                 <div className="gallery-details-project">

@@ -13,7 +13,7 @@ import { toTitleCase } from '../../utils/stringUtils';
 import { setUserType, trackEvent } from '../../analytics/utils';
 import { LoadingLight } from '../../components/Loading/Loading';
 import { fetchCollectionStatus } from '../../firebase/functions/firestore';
-import { getImageUrlByQuality, getCollectionCoverThumbnailUrl, getCoverUrl } from '../../utils/urlUtils';
+import { getImageUrlByQuality, getCollectionCoverThumbnailUrl, getCoverUrl, getProjectCoverSource } from '../../utils/urlUtils';
 import { isPinValid } from '../../utils/pinUtils';
 import { showAlert } from '../../app/slices/alertSlice';
 import JSZip from 'jszip';
@@ -289,13 +289,15 @@ export default function SmartGallery() {
     }
   };
 
+  const coverSource = getProjectCoverSource(project);
+
   if (loading || (collectionsLoading && !collectionId) || studioLoading) {
     return (
       <div className="smart-album-loading">
-        {project?.projectCover ? (
+        {coverSource ? (
           <div className="loading-cover-container">
             <img 
-              src={getCoverUrl(project.projectCover)} 
+              src={getCoverUrl(coverSource)}
               alt="Loading Cover" 
               className="loading-cover"
               style={{ 
@@ -350,7 +352,7 @@ export default function SmartGallery() {
     console.log('Expired');
     return (
       <ExpiredGallery 
-        backgroundImage={getCoverUrl(project.projectCover)}
+        backgroundImage={getCoverUrl(coverSource)}
         photographerName={studio?.name || studioName}
         expiryDate={expiryDate}
         projectId={project.id}
@@ -366,7 +368,7 @@ export default function SmartGallery() {
     console.log('Archived');
     return (
       <ExpiredGallery 
-        backgroundImage={getCoverUrl(project.projectCover)}
+        backgroundImage={getCoverUrl(coverSource)}
         photographerName={studio?.name || studioName}
         expiryDate={expiryDate}
         projectId={project.id}
@@ -457,7 +459,7 @@ export default function SmartGallery() {
       <div className="project-header">
         <img 
           className='banner' 
-          src={getCoverUrl(project.projectCover)} 
+          src={getCoverUrl(coverSource)}
           alt={`${project.name} cover`} 
           loading="lazy"
         />

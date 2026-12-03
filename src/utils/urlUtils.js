@@ -138,13 +138,21 @@ export function getCollectionCoverThumbnailUrl(collection) {
   return getCoverThumbnailUrl(collection?.galleryCover, { photos, isProjectOwned });
 }
 
+/**
+ * Resolves the cover image source for a project. When the project has no cover
+ * of its own, the first collection's gallery cover is used as a fallback.
+ */
+export function getProjectCoverSource(project) {
+  return project?.projectCover || project?.collections?.[0]?.galleryCover || '';
+}
+
 export function getProjectCoverThumbnailUrl(project) {
   const collections = project?.collections || [];
   const photos = collections.flatMap((collection) => collection?.uploadedFiles || []);
   const isProjectOwned = collections.some(
     (collection) => Array.isArray(collection?.photoIds) && collection.photoIds.length > 0
   );
-  return getCoverThumbnailUrl(project?.projectCover, { photos, isProjectOwned });
+  return getCoverThumbnailUrl(getProjectCoverSource(project), { photos, isProjectOwned });
 }
 
 export function getOriginalUrl(imageUrl) {

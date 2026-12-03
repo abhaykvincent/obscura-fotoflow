@@ -244,7 +244,7 @@ async function fetchGalleryMetadata(studioName, projectId, collectionId) {
 
     let title = `${projectName}'s ${projectType} Gallery | ${studioTitle}`;
     let description = `${projectType} photo gallery by ${studioTitle} on FotoFlow.`;
-    let rawCover = project.projectCover || '';
+    let rawCover = project.projectCover || project.collections?.[0]?.galleryCover || '';
 
     if (collectionId) {
       const colDoc = await db
@@ -262,8 +262,8 @@ async function fetchGalleryMetadata(studioName, projectId, collectionId) {
           title = `${toTitleCase(colData.name)} - ${projectName} | ${studioTitle}`;
           description = `${toTitleCase(colData.name)} from ${projectName}'s ${projectType} gallery by ${studioTitle}.`;
         }
-        if (colData.projectCover || colData.coverPhoto) {
-          rawCover = colData.projectCover || colData.coverPhoto;
+        if (colData.projectCover || colData.coverPhoto || colData.galleryCover) {
+          rawCover = colData.projectCover || colData.coverPhoto || colData.galleryCover;
         }
       }
     }
