@@ -49,17 +49,23 @@ describe('SelectionSubmitConfirm', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  test('disables actions while submitting', () => {
+  test('ignores actions while submitting', () => {
+    const onCancel = jest.fn();
+    const onConfirm = jest.fn();
     render(
       <SelectionSubmitConfirm
         selectedCount={2}
-        onCancel={() => {}}
-        onConfirm={() => {}}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
         submitting
       />,
     );
 
-    expect(screen.getByText('Submitting…')).toBeDisabled();
-    expect(screen.getByText('Keep Editing')).toBeDisabled();
+    expect(screen.getByText('Submitting…')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Keep Editing')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByText('Submitting…'));
+    fireEvent.click(screen.getByText('Keep Editing'));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

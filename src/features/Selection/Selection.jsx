@@ -706,6 +706,7 @@ export default function Selection() {
   const totalCount = project.uploadedFilesCount || eligiblePhotos.length;
 
   return (
+    <>
     <div className="select-project">
       <Alert />
       <SelectionSyncCompleted
@@ -856,23 +857,6 @@ export default function Selection() {
             </div>,
             document.body,
           )}
-
-          {showSubmitConfirm && createPortal(
-            <div className="selection-review-modal selection-submit-modal modal-container">
-              <div className="modal island">
-                <SelectionSubmitConfirm
-                  selectedCount={galleryMode ? selectedIds.length : selectedImages.length}
-                  limit={galleryMode ? viewGallery?.selectionLimit : null}
-                  galleryName={viewGallery?.name || ''}
-                  onCancel={() => setShowSubmitConfirm(false)}
-                  onConfirm={performFinishSelection}
-                  submitting={finishing}
-                />
-              </div>
-              <div className="modal-backdrop" onClick={() => !finishing && setShowSubmitConfirm(false)} />
-            </div>,
-            document.body,
-          )}
         </>
       ) : (
         <div className="selected-completed">
@@ -913,5 +897,17 @@ export default function Selection() {
         </div>
       )}
     </div>
+
+    {showSubmitConfirm && (
+      <SelectionSubmitConfirm
+        selectedCount={galleryMode ? selectedIds.length : selectedImages.length}
+        limit={galleryMode ? viewGallery?.selectionLimit : null}
+        galleryName={viewGallery?.name || ''}
+        onCancel={() => setShowSubmitConfirm(false)}
+        onConfirm={performFinishSelection}
+        submitting={finishing}
+      />
+    )}
+    </>
   );
 }
