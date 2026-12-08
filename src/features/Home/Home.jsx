@@ -125,7 +125,7 @@ function Home() {
 
     return (
         <>
-            <WelcomeModal />
+            {/* <WelcomeModal /> */}
             <AddProjectModal />
 
             <div className="home-header">
