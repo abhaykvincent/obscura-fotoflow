@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { openModal } from '../../../app/slices/modalSlice';
 import { selectSelectionRequests } from '../../../app/slices/selectionRequestSlice';
@@ -48,6 +48,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
   const selectionRequests = useSelector(selectSelectionRequests) || [];
   const galleriesFromStore = useSelector((s) => s.selectionGalleries?.byProject?.[project?.id] || []);
   const [activeDetailsStage, setActiveDetailsStage] = useState(null);
+  const [overflowShadows, setOverflowShadows] = useState({ left: false, right: false });
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const stageTabRefs = useRef({});
@@ -86,6 +87,40 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     return () => document.removeEventListener('mousedown', handleClickOutside);
     
   }, []);
+
+  // Flag hidden overflow on each side so the edge shadows only show when there
+  // are tabs the user cannot see yet.
+  const syncOverflowShadows = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const maxScrollLeft = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft > 1;
+    const right = maxScrollLeft - el.scrollLeft > 1;
+    setOverflowShadows((prev) => (
+      prev.left === left && prev.right === right ? prev : { left, right }
+    ));
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return undefined;
+
+    syncOverflowShadows();
+    el.addEventListener('scroll', syncOverflowShadows, { passive: true });
+    window.addEventListener('resize', syncOverflowShadows);
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(syncOverflowShadows);
+      resizeObserver.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('scroll', syncOverflowShadows);
+      window.removeEventListener('resize', syncOverflowShadows);
+      if (resizeObserver) resizeObserver.disconnect();
+    };
+  }, [syncOverflowShadows]);
 
   // Center the latest non-pending workflow stage once per project load, then
   // reveal its details after the scroll settles. The ref guard keeps subsequent
@@ -564,11 +599,15 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
 
   return (
     <div className="status-pipeline-container" ref={containerRef}>
-      <div className="status-pipeline-wrapper" ref={scrollContainerRef}>
-        <div className="status-pipeline">
-          {STAGES.map(renderTab)}
+      <div
+        className={`status-pipeline-scroll-shell${overflowShadows.left ? ' has-overflow-left' : ''}${overflowShadows.right ? ' has-overflow-right' : ''}`}
+      >
+        <div className="status-pipeline-wrapper" ref={scrollContainerRef}>
+          <div className="status-pipeline">
+            {STAGES.map(renderTab)}
+          </div>
+          {renderTab('Payment')}
         </div>
-        {renderTab('Payment')}
       </div>
 
       {activeDetailsStage && (() => {
