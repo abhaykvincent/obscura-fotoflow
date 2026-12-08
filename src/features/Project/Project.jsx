@@ -164,7 +164,6 @@ export default function Project() {
                   </div>
                   <div className="client"></div>
                   <div className="project-options options">
-                      {isExpired ? 'Expired' : isArchived ? 'Archived (Only client and you)' : 'Share'}
                     <button
                       className={`button primary share icon ${(project.uploadedFilesCount > 0 || isExpired) ? '' : 'disabled'}`}
                       onClick={() => (project.uploadedFilesCount > 0 || isExpired) && dispatch(openModal('shareGallery'))}

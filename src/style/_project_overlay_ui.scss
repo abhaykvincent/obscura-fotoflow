@@ -53,7 +53,7 @@
   
   .project-info{
     top: 00px;
-    width: calc(100vw - $sidebar-width - 8px*8);
+    width: calc(100vw - $sidebar-width );
     position: fixed; 
     display: grid;
     align-items: center;
