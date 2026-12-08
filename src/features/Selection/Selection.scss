@@ -455,3 +455,34 @@
   z-index: 60;
   .modal.island{ z-index: 61; }
 }
+
+// Final submit confirmation sits above the review modal. Root scope because it
+// is also portaled to document.body.
+.selection-submit-modal.modal-container{
+  z-index: 70;
+  .modal.island{ z-index: 71; }
+}
+
+.selection-submit{
+  padding: 8px 4px;
+  max-width: 460px;
+
+  h3{ margin: 0 0 8px; }
+  .selection-submit-gallery{ font-size: .9rem; opacity: .7; margin: 0 0 8px; }
+  .selection-submit-summary{ font-weight: 600; margin-bottom: 12px; }
+  .selection-submit-warning{
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 12px 0;
+
+    p{ margin: 6px 0 0; font-size: .9rem; opacity: .85; }
+  }
+  .selection-review-actions{
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+}
