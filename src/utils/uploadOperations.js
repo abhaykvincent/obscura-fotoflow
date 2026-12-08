@@ -444,7 +444,6 @@ export const handleUpload = async ({
     concurrency = 4,
 }) => {
     console.log(`Starting upload pipeline for ${files.length} files to bucket: ${bucketUrl || 'default'}`);
-    const storage = await getStorageForDomain(domain, bucketUrl);
     const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
     // 1. Initialize Canonical Session State with Collision-Proof IDs (FF-UPLOAD-13)
@@ -460,11 +459,15 @@ export const handleUpload = async ({
         };
     });
 
+    // Mark the session as open before any async work so the navigation guard
+    // engages immediately when the user starts an upload.
     dispatch(startUploadSession({
         sessionId,
         files: initialFiles.map(({ rawFile, ...rest }) => rest),
     }));
     dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.OPEN));
+
+    const storage = await getStorageForDomain(domain, bucketUrl);
 
     const pool = new UploadWorkerPool(concurrency);
 
