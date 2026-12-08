@@ -558,6 +558,19 @@ const projectsSlice = createSlice({
         state.status = 'failed';
         state.error = action.error.message;
       });
+
+      builder
+      .addCase('selectionRequest/acceptReset/fulfilled', (state, action) => {
+        const { projectId } = action.payload || {};
+        const projectToUpdate = state.data.find((project) => project.id === projectId);
+        if (projectToUpdate && Array.isArray(projectToUpdate.collections)) {
+          projectToUpdate.status = 'active';
+          projectToUpdate.collections = projectToUpdate.collections.map((collection) => {
+            if (collection.status === 'hide') return collection;
+            return { ...collection, selectionGallery: true, status: 'active' };
+          });
+        }
+      });
       
       builder
       .addCase(updateCollectionSelectionStatus.pending, (state) => {

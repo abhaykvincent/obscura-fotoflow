@@ -510,6 +510,22 @@ export const approveSelectionRequest = async (domain, projectId, { selectionGall
             await updateDoc(projectRef, { status: 'active' });
         }
 
+        // Turn on selection gallery status for collections so client can select again.
+        const projectRef = doc(db, 'studios', domain, 'projects', projectId);
+        const projectSnap = await getDoc(projectRef);
+        if (projectSnap.exists()) {
+            const projectData = projectSnap.data();
+            const collections = projectData.collections || [];
+            const hasSelectionCollections = collections.some((c) => c.selectionGallery === true || c.status === 'active' || c.status === 'selected' || c.status === 'visible');
+            if (hasSelectionCollections) {
+                const updatedCollections = collections.map((collection) => {
+                    if (collection.status === 'hide') return collection;
+                    return { ...collection, selectionGallery: true, status: 'active' };
+                });
+                await updateDoc(projectRef, { collections: updatedCollections, status: 'active' });
+            }
+        }
+
         console.log(`Selection reset request approved for project ${projectId}${selectionGalleryId ? ` gallery ${selectionGalleryId}` : ''}`);
         return true;
     } catch (error) {

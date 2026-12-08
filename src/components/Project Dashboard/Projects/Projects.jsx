@@ -63,9 +63,14 @@ function DashboardProjects({project, setSelectedEventId}){
                 dispatch(declineSelectionReset({ domain: defaultStudio.domain, projectId: project.id }));
                 dispatch(showAlert({ type: 'info', message: 'Selection reset request cancelled.' }));
               }}>Cancel</div>
-              <div className="button primary small outline" onClick={() => {
-                dispatch(acceptSelectionReset({ domain: defaultStudio.domain, projectId: project.id }));
+              <div className="button primary small outline" onClick={async () => {
+                await dispatch(acceptSelectionReset({
+                  domain: defaultStudio.domain,
+                  projectId: project.id,
+                  selectionGalleryId: pendingRequest.selectionGalleryId || null,
+                }));
                 dispatch(showAlert({ type: 'success', message: 'Selection reset allowed!' }));
+                dispatch(openModal('shareGallery'));
               }}>Accept</div>
               <div className="button primary small" onClick={() => dispatch(openModal('shareGallery'))}>Share</div>
             </div>

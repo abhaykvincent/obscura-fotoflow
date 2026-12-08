@@ -281,9 +281,17 @@ function Home() {
                                             dispatch(declineSelectionReset({ domain: defaultStudio.domain, projectId: request.projectId }));
                                             dispatch(showAlert({ type: 'info', message: 'Selection reset request cancelled.' }));
                                         }}></div>
-                                        <div className="btn-icon accept" onClick={() => {
-                                            dispatch(acceptSelectionReset({ domain: defaultStudio.domain, projectId: request.projectId }));
+                                        <div className="btn-icon accept" onClick={async () => {
+                                            await dispatch(acceptSelectionReset({
+                                                domain: defaultStudio.domain,
+                                                projectId: request.projectId,
+                                                selectionGalleryId: request.selectionGalleryId || null,
+                                            }));
                                             dispatch(showAlert({ type: 'success', message: 'Selection reset allowed!' }));
+                                            const project = projects.find(p => p.id === request.projectId);
+                                            if (project) {
+                                                navigate(`/${defaultStudio.domain}/project/${project.id}`, { state: { openModal: 'shareGallery' } });
+                                            }
                                         }}></div>
                                         <div className="btn-text" onClick={() => {
                                             const project = projects.find(p => p.id === request.projectId);
