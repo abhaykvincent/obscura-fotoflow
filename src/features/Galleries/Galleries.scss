@@ -1541,7 +1541,12 @@
 				display: none;
 			}
 		}
-
+		.selection-requests-list.dashboard{
+			margin-left: 8px;
+			.selection-request-item{
+				width : calc(100vw - 8px*4);
+			}
+		}
 		.dashboard-overview{
 			width: calc(100vw - 8px*4);
 

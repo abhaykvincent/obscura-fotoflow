@@ -19,8 +19,8 @@ import { filterDuplicateShoots } from '../../utils/shootFilters';
 import AddProjectModal from '../../components/Modal/AddProject/AddProject';
 import WelcomeModal from '../../components/Modal/WelcomeModal/WelcomeModal';
 import { fetchUserByEmail } from '../../firebase/functions/firestore';
-import { acceptSelectionReset, declineSelectionReset, getSelectionRequests, removeRequestLocally, selectSelectionRequests } from '../../app/slices/selectionRequestSlice';
-import { getExtensionRequests, selectExtensionRequests, acceptExtension, declineExtension, removeExtensionRequestLocally } from '../../app/slices/extensionRequestSlice';
+import { acceptSelectionReset, declineSelectionReset, removeRequestLocally, selectSelectionRequests } from '../../app/slices/selectionRequestSlice';
+import { selectExtensionRequests, acceptExtension, declineExtension, removeExtensionRequestLocally } from '../../app/slices/extensionRequestSlice';
 import { showAlert } from '../../app/slices/alertSlice';
 import { shortenText } from '../../utils/stringUtils';
 
@@ -73,12 +73,6 @@ function Home() {
         };
     }, []);
 
-    useEffect(() => {
-        if (defaultStudio?.domain) {
-            dispatch(getSelectionRequests(defaultStudio.domain));
-            dispatch(getExtensionRequests(defaultStudio.domain));
-        }
-    }, [defaultStudio, dispatch]);
 
     const hasCheckedWelcomeStatus = useRef(null);
 
