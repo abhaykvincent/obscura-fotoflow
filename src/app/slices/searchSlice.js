@@ -2,7 +2,6 @@
 
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { selectProjects } from './projectsSlice';
-import { format } from 'date-fns'; // Use date-fns for date formatting
 
 // src/slices/searchSlice.js
 
@@ -18,7 +17,6 @@ export const searchProjects = createAsyncThunk(
       // Helper function to match dates
       const isDateMatch = (createdAt, query) => {
         const date = new Date(createdAt);
-        const month = monthMap[date.getMonth()] // Months are 0-indexed
         const day = date.getDate().toString()
         // Check if query matches day or part of the month name
         const monthMatch = Object.keys(monthMap).some(

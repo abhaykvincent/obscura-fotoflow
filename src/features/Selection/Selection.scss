@@ -455,3 +455,34 @@
   z-index: 60;
   .modal.island{ z-index: 61; }
 }
+
+// Final submit confirmation. Rendered inside `.App` (not portaled) so it picks
+// up the standard app modal chrome and `.App .button` styling, while sitting
+// above the portaled review modal.
+.selection-submit-modal.modal-container{
+  top: 0;
+  left: 0;
+  z-index: 70;
+  .modal.island{ z-index: 71; }
+}
+
+.selection-submit{
+  padding: 8px*1 8px*3;
+  max-width: 460px;
+  margin: 0 auto;
+  text-align: center;
+
+  h2{ font-size: 1.4rem; margin: 0 0 8px; }
+  .selection-submit-summary{ font-size: 1rem; line-height: 1.5; margin-bottom: 8px*2; }
+  .selection-submit-warning{
+    background: rgba($orange-default-dark, 0.12);
+    border: 1px solid rgba($orange-default-dark, 0.5);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 12px 0;
+    text-align: left;
+
+    strong{ color: $orange-accessible-dark; }
+    p{ margin: 6px 0 0; font-size: .9rem; opacity: .85; }
+  }
+}

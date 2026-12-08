@@ -44,7 +44,7 @@ export function normalizeEndDateToTimestamp(dateValue) {
     // Check if it's purely YYYY-MM-DD
     const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
     if (ymdMatch) {
-      const [_, year, month, day] = ymdMatch;
+      const [, year, month, day] = ymdMatch;
       // Valid through end of day in local/billing context
       const parsedDate = new Date(Number(year), Number(month) - 1, Number(day), 23, 59, 59, 999);
       const time = parsedDate.getTime();

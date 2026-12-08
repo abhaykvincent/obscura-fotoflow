@@ -1,11 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom'; // Import React Router components
-import AddProjectModal from '../../components/Modal/AddProject/AddProject';
+import React, { useEffect } from 'react';
 import './Teams.scss';
-import ProjectCard from '../../components/Project/ProjectCard/ProjectCard';
 import Refresh from '../../components/Refresh/Refresh';
 import { useDispatch, useSelector } from 'react-redux';
-import { selectProjects } from '../../app/slices/projectsSlice';
 import { openModal } from '../../app/slices/modalSlice';
 import AssociateCard from '../../components/Teams/AssociatetCard/AssociatetCard';
 import { selectTeams } from '../../app/slices/teamsSlice';

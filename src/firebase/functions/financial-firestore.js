@@ -23,8 +23,7 @@ import { generateRandomString } from "../../utils/stringUtils";
         }
 
         const projectData = projectSnapshot.data();
-        const id = `budget-${projectData.name.toLowerCase().replace(/\s/g, '-')}-${generateRandomString(5)}`;
-        
+
         const updatedProject = {
             ...projectData,
             budgets: budgetData, // Assuming budgets is an array in your projectData

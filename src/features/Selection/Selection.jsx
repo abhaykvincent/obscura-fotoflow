@@ -20,6 +20,7 @@ import SelectionProgress from './components/SelectionProgress';
 import SelectionCategoryTabs from './components/SelectionCategoryTabs';
 import SelectionLimitNotice from './components/SelectionLimitNotice';
 import SelectionReview from './components/SelectionReview';
+import SelectionSubmitConfirm from './components/SelectionSubmitConfirm';
 import { useDispatch } from 'react-redux';
 import { toTitleCase } from '../../utils/stringUtils';
 import { isPinValid } from '../../utils/pinUtils';
@@ -121,6 +122,7 @@ export default function Selection() {
   const [activeCategoryId, setActiveCategoryId] = useState(null);
   const [limitNotice, setLimitNotice] = useState(null);
   const [showReview, setShowReview] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
   // Persistence Layer — waits until gallery mode & project are resolved so it
@@ -649,13 +651,25 @@ export default function Selection() {
     }
   };
 
-  const handleFinishSelection = async () => {
+  // Opens the confirmation gate. Submission itself only happens once the client
+  // confirms — finishing locks the selection and needs photographer approval to
+  // undo, so we never submit on a single click.
+  const requestFinishSelection = useCallback(() => {
+    if (selectionCompleted) return;
     if (galleryMode && viewGallery) {
       const gate = canCompleteGallery({ ...viewGallery, selectedCount: selectedIds.length, categories: viewGallery.categories.map((c) => ({ ...c, selectedCount: localCategoryCounts[c.id] ?? c.selectedCount })) });
       if (!gate.canComplete) {
+        setShowSubmitConfirm(false);
         setShowReview(true);
         return;
       }
+    }
+    setShowReview(false);
+    setShowSubmitConfirm(true);
+  }, [selectionCompleted, galleryMode, viewGallery, selectedIds, localCategoryCounts]);
+
+  const performFinishSelection = async () => {
+    if (galleryMode && viewGallery) {
       setFinishing(true);
       try {
         await completeSelectionGallery(studioName, projectId, viewGallery.id, { completedBy: 'client' });
@@ -664,6 +678,7 @@ export default function Selection() {
           await updateProjectStatusInFirestore(studioName, projectId, 'selected');
         }
         setSelectionCompleted(true);
+        setShowSubmitConfirm(false);
         setShowReview(false);
         refreshGallery();
       } catch (error) {
@@ -674,8 +689,8 @@ export default function Selection() {
       }
       return;
     }
-    if (selectionCompleted) return;
     setSelectionCompleted(true);
+    setShowSubmitConfirm(false);
     try {
       await updateCollectionStatusFinished();
       await updateProjectStatusInFirestore(studioName, projectId, 'selected');
@@ -691,6 +706,7 @@ export default function Selection() {
   const totalCount = project.uploadedFilesCount || eligiblePhotos.length;
 
   return (
+    <>
     <div className="select-project">
       <Alert />
       <SelectionSyncCompleted
@@ -803,7 +819,7 @@ export default function Selection() {
                       Review Selection ({selectedIds.length}{viewGallery?.selectionLimit ? ` / ${viewGallery.selectionLimit}` : ''})
                     </button>
                     {viewGallery?.selectionLimit && selectedIds.length >= viewGallery.selectionLimit && (
-                      <button className="button primary large" onClick={handleFinishSelection} disabled={finishing}>
+                      <button className="button primary large" onClick={requestFinishSelection} disabled={finishing}>
                         {finishing ? 'Finishing…' : 'Finish Selection'}
                       </button>
                     )}
@@ -811,7 +827,7 @@ export default function Selection() {
                 ) : isLastCollection ? (
                   <button
                     className="button primary large"
-                    onClick={handleFinishSelection}
+                    onClick={requestFinishSelection}
                   >
                     Finish Selection
                   </button>
@@ -833,7 +849,7 @@ export default function Selection() {
                 <SelectionReview
                   gallery={{ ...viewGallery, selectedCount: selectedIds.length, categories: viewGallery.categories.map((c) => ({ ...c, selectedCount: localCategoryCounts[c.id] ?? c.selectedCount })) }}
                   onBack={() => setShowReview(false)}
-                  onFinish={handleFinishSelection}
+                  onFinish={requestFinishSelection}
                   finishing={finishing}
                 />
               </div>
@@ -881,5 +897,17 @@ export default function Selection() {
         </div>
       )}
     </div>
+
+    {showSubmitConfirm && (
+      <SelectionSubmitConfirm
+        selectedCount={galleryMode ? selectedIds.length : selectedImages.length}
+        limit={galleryMode ? viewGallery?.selectionLimit : null}
+        galleryName={viewGallery?.name || ''}
+        onCancel={() => setShowSubmitConfirm(false)}
+        onConfirm={performFinishSelection}
+        submitting={finishing}
+      />
+    )}
+    </>
   );
 }

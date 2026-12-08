@@ -16,7 +16,6 @@ import AddProjectModal from '../../components/Modal/AddProject/AddProject';
 import ProjectCard from '../../components/Project/ProjectCard/ProjectCard';
 import ProjectCardRedefined from '../../components/Project/ProjectCard/ProjectCardRedefined';
 import SearchInput from '../../components/Search/SearchInput';
-import Refresh from '../../components/Refresh/Refresh';
 
 // --- Styles ---
 import './Projects.scss';

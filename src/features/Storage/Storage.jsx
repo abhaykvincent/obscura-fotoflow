@@ -6,7 +6,7 @@ import { bytesToMB } from '../../utils/storageUnits';
 import { selectProjects } from '../../app/slices/projectsSlice';
 import { useDispatch, useSelector } from 'react-redux';
 import { getUsedSpace } from '../../utils/fileUtils';
-import { selectStorageLimit, selectStudio } from '../../app/slices/studioSlice';
+import { selectStudio } from '../../app/slices/studioSlice';
 import { Link } from 'react-router-dom';
 import { openModal } from '../../app/slices/modalSlice';
 import { getTimeAgo } from '../../utils/dateUtils';
@@ -16,20 +16,9 @@ function Storage() {
     const projects = useSelector(selectProjects)
     const studio = useSelector(selectStudio)
     console.log(studio)
-    const storageLimit ={
-          // In MB 
-          // 1 GB - 1000
-          total: 5000,
-          available:1
-        }
       
     // Calculate the storage used from projects importFileSize
     const usedSpace = getUsedSpace(projects)
-    
-    const progressPercentage = 25; // Set the desired progress percentage
-
-  // Calculate the stroke-dashoffset based on the percentage
-  const dashOffset = ((100 - progressPercentage) / 100) * (Math.PI * 2 * 70);
 
   return (
     <main className='storage-page'>
@@ -50,7 +39,7 @@ function Storage() {
                         <p>Free Storage</p>
                     </div>
                     <div className="action">
-                        <Link to="/${defaultStudio.domain}/subscriptions" className="button secondary large">Add Storage</Link>
+                        <Link to={`/${studio.domain}/subscriptions`} className="button secondary large">Add Storage</Link>
                     </div>
                 </div>
                 <div className="row subscription-group">

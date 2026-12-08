@@ -19,8 +19,8 @@ import { filterDuplicateShoots } from '../../utils/shootFilters';
 import AddProjectModal from '../../components/Modal/AddProject/AddProject';
 import WelcomeModal from '../../components/Modal/WelcomeModal/WelcomeModal';
 import { fetchUserByEmail } from '../../firebase/functions/firestore';
-import { acceptSelectionReset, declineSelectionReset, getSelectionRequests, removeRequestLocally, selectSelectionRequests } from '../../app/slices/selectionRequestSlice';
-import { getExtensionRequests, selectExtensionRequests, acceptExtension, declineExtension, removeExtensionRequestLocally } from '../../app/slices/extensionRequestSlice';
+import { acceptSelectionReset, declineSelectionReset, removeRequestLocally, selectSelectionRequests } from '../../app/slices/selectionRequestSlice';
+import { selectExtensionRequests, acceptExtension, declineExtension, removeExtensionRequestLocally } from '../../app/slices/extensionRequestSlice';
 import { showAlert } from '../../app/slices/alertSlice';
 import { shortenText } from '../../utils/stringUtils';
 
@@ -73,12 +73,6 @@ function Home() {
         };
     }, []);
 
-    useEffect(() => {
-        if (defaultStudio?.domain) {
-            dispatch(getSelectionRequests(defaultStudio.domain));
-            dispatch(getExtensionRequests(defaultStudio.domain));
-        }
-    }, [defaultStudio, dispatch]);
 
     const hasCheckedWelcomeStatus = useRef(null);
 
@@ -125,7 +119,7 @@ function Home() {
 
     return (
         <>
-            <WelcomeModal />
+            {/* <WelcomeModal /> */}
             <AddProjectModal />
 
             <div className="home-header">
@@ -287,9 +281,17 @@ function Home() {
                                             dispatch(declineSelectionReset({ domain: defaultStudio.domain, projectId: request.projectId }));
                                             dispatch(showAlert({ type: 'info', message: 'Selection reset request cancelled.' }));
                                         }}></div>
-                                        <div className="btn-icon accept" onClick={() => {
-                                            dispatch(acceptSelectionReset({ domain: defaultStudio.domain, projectId: request.projectId }));
+                                        <div className="btn-icon accept" onClick={async () => {
+                                            await dispatch(acceptSelectionReset({
+                                                domain: defaultStudio.domain,
+                                                projectId: request.projectId,
+                                                selectionGalleryId: request.selectionGalleryId || null,
+                                            }));
                                             dispatch(showAlert({ type: 'success', message: 'Selection reset allowed!' }));
+                                            const project = projects.find(p => p.id === request.projectId);
+                                            if (project) {
+                                                navigate(`/${defaultStudio.domain}/project/${project.id}`, { state: { openModal: 'shareGallery' } });
+                                            }
                                         }}></div>
                                         <div className="btn-text" onClick={() => {
                                             const project = projects.find(p => p.id === request.projectId);

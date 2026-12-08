@@ -2,16 +2,13 @@
 
 // Studio
 import { db } from "../app";
-import { collection, doc, getDocs, getDoc, setDoc, deleteDoc, updateDoc, arrayUnion, increment, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, getDoc, setDoc, updateDoc, query, where } from "firebase/firestore";
 
-import { generateMemorablePIN, generateRandomString, toKebabCase, toTitleCase} from "../../utils/stringUtils";
+import { generateRandomString } from "../../utils/stringUtils";
 import { bytesToMB, BYTES_PER_MB } from "../../utils/storageUnits";
 import { isProduction } from "../../analytics/utils";
-import { createAsyncThunk } from "@reduxjs/toolkit";
-import { fetchCurrentSubscription } from "../../app/slices/studioSlice";
-import { changeSubscriptionPlan, createInvoice } from "./subscription";
+import { createInvoice } from "./subscription";
 import { restoreProjectFromArchive } from "./project-firestore";
-import { version } from "jszip";
 
 
 
@@ -511,6 +508,22 @@ export const approveSelectionRequest = async (domain, projectId, { selectionGall
             // Legacy: update project status back to active to allow re-selection
             const projectRef = doc(db, 'studios', domain, 'projects', projectId);
             await updateDoc(projectRef, { status: 'active' });
+        }
+
+        // Turn on selection gallery status for collections so client can select again.
+        const projectRef = doc(db, 'studios', domain, 'projects', projectId);
+        const projectSnap = await getDoc(projectRef);
+        if (projectSnap.exists()) {
+            const projectData = projectSnap.data();
+            const collections = projectData.collections || [];
+            const hasSelectionCollections = collections.some((c) => c.selectionGallery === true || c.status === 'active' || c.status === 'selected' || c.status === 'visible');
+            if (hasSelectionCollections) {
+                const updatedCollections = collections.map((collection) => {
+                    if (collection.status === 'hide') return collection;
+                    return { ...collection, selectionGallery: true, status: 'active' };
+                });
+                await updateDoc(projectRef, { collections: updatedCollections, status: 'active' });
+            }
         }
 
         console.log(`Selection reset request approved for project ${projectId}${selectionGalleryId ? ` gallery ${selectionGalleryId}` : ''}`);

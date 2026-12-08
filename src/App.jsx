@@ -12,6 +12,8 @@ import { selectModal } from './app/slices/modalSlice';
 import { fetchCurrentSubscription, fetchStudio, selectStudio } from './app/slices/studioSlice';
 import { selectIsAuthenticated, selectUser, selectUserStudio, verifyAuth, selectAuthLoading } from './app/slices/authSlice';
 import { fetchProjects, selectProjectsStatus, updateProjectsStatus } from './app/slices/projectsSlice';
+import { getSelectionRequests } from './app/slices/selectionRequestSlice';
+import { getExtensionRequests } from './app/slices/extensionRequestSlice';
 
 // Features
 import Home from './features/Home/Home';
@@ -171,6 +173,13 @@ export default function App() {
       }
     }
   }, [dispatch, currentDomain, isAuthenticated, location.pathname, isLoading]);
+
+  useEffect(() => {
+    if (isAuthenticated && currentDomain && currentDomain !== 'guest') {
+      dispatch(getSelectionRequests(currentDomain));
+      dispatch(getExtensionRequests(currentDomain));
+    }
+  }, [dispatch, isAuthenticated, currentDomain]);
 
   useEffect(() =>{
     if (studio?.trialEndDate) {

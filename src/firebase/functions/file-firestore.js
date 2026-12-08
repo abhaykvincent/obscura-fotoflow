@@ -1,5 +1,5 @@
 import { db } from "../app";
-import { doc, getDoc, updateDoc, arrayUnion, arrayRemove, increment, collection, getDocs, query, where, documentId } from "firebase/firestore";
+import { doc, getDoc, updateDoc, arrayRemove, increment, collection, getDocs, query, where, documentId } from "firebase/firestore";
 import { ref, deleteObject } from "firebase/storage";
 import { getStorageForDomain } from "../../utils/uploadOperations";
 import { generateMemorablePIN } from "../../utils/stringUtils";
@@ -8,13 +8,6 @@ import { organizePhotos } from "../../utils/smartGalleryUtils";
 import { updateCollectionStatusByCollectionIdInFirestore } from './collection-firestore';
 import { getWebStoragePath, getThumbStoragePath } from '../../utils/photoStorage';
 import { mbToBytes } from '../../utils/storageUnits';
-import {
-    createProjectPhoto,
-    addPhotoToCollection,
-    getCollectionPhotoIds,
-    fetchProjectPhotos,
-    legacyPhotoToPhotoInput,
-} from './photo-firestore';
 
 /**
  * Merges canonical Project Photos with legacy uploadedFiles[] entries for the
@@ -292,7 +285,6 @@ export const fetchImages = async (domain, projectId, collectionId) => {
  * those are handled here as a temporary compat path.
  */
 export const addUploadedFilesToFirestore = async (domain, projectId, collectionId, importFileSize, uploadedFiles, sectionId) => {
-    let color = domain === '' ? 'gray' : 'green';
     const studioDocRef = doc(db, 'studios', domain);
     const projectsCollectionRef = collection(studioDocRef, 'projects');
     const projectDocRef = doc(projectsCollectionRef, projectId);
@@ -431,7 +423,6 @@ export const addUploadedFilesToFirestore = async (domain, projectId, collectionI
         // again for the same asset (that caused duplicate counting).
 
         return({pin});
-        color = '#54a134';
 
     } else {
         console.error('Project not found.');

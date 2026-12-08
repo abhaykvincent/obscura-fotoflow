@@ -6,12 +6,10 @@ import {
     UPLOAD_PARENT_STATES,
     UPLOAD_DERIVATIVE_STATES,
     UPLOAD_SESSION_STATUS,
-    PROCESSING_STEPS,
 } from '../app/slices/uploadConstants';
 import {
     selectSessionProgress,
     selectSessionBytes,
-    calculateFileProgress,
 } from '../app/slices/uploadSelectors';
 
 describe('Upload Operations & Pipeline Hardening (FF-UPLOAD-18, FF-UPLOAD-19)', () => {
