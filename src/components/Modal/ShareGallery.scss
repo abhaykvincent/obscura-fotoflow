@@ -615,14 +615,222 @@
 @media only screen and (max-width: 520px) {
   .App {
     .share-gallery {
-        .selection-toggle {
-            .toggle-status-label {
-            display: none;
+        .modal .form-section {
+            margin: 0 8px*1.5;
+            width: auto !important;
+        }
+        .modal-body {
+            margin-top: 8px*2;
+            margin-bottom: 8px*2;
+        }
+
+        .share-project-details {
+            display: grid;
+            grid-template-columns: 8px*8 minmax(0, 1fr) auto;
+            grid-template-areas:
+                "cover details qr"
+                "link  link    link";
+            align-items: center;
+            gap: 8px*1.25;
+            height: auto;
+
+            .project-cover {
+                grid-area: cover;
+                width: 8px*8;
+                height: 8px*8;
+                border-radius: 10px;
+                align-self: start;
+                img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                }
+            }
+
+            .gallery-details {
+                display: contents;
+
+                .gallery-details-project {
+                    grid-area: details;
+                    min-width: 0;
+                    align-self: center;
+                }
+
+                .project-name {
+                    font-size: 1.05rem;
+                    line-height: 1.2;
+                    word-break: break-word;
+                }
+                .project-type {
+                    font-size: 0.8rem;
+                    margin-top: 2px;
+                }
+
+                .link-pin {
+                    grid-area: link;
+                    display: flex !important;
+                    grid-template-columns: unset;
+                    align-items: center;
+                    justify-content: flex-start;
+                    gap: 8px*0.5;
+                    width: 100%;
+                    min-width: 0;
+                    padding: 0;
+                    margin-top: 8px*0.5;
+
+                    .link {
+                        flex: 1;
+                        min-width: 0;
+                        overflow: hidden;
+                        .link-container {
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                        }
+                        .linkToGallery {
+                            display: block;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            white-space: nowrap;
+                            font-size: 0.8rem;
+                        }
+                    }
+
+                    .button.copy {
+                        flex-shrink: 0;
+                    }
+                }
+            }
+
+            .qr-code-preview {
+                grid-area: qr;
+                width: 8px*8;
+                height: 8px*8;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                align-self: start;
+
+                .qr-code-container {
+                    position: static;
+                    top: auto;
+                    left: auto;
+                    height: 8px*8;
+                    width: 8px*8;
+                    padding: 5px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+
+                    canvas {
+                        width: 100% !important;
+                        height: 100% !important;
+                    }
+                }
             }
         }
+
         .select-galleries {
+            margin-top: 8px*2;
+            margin-bottom: 8px*2;
+
             .gallery-item {
-                width: calc(100vw - 8px*6); // Adjust width for padding/margin
+                width: auto;
+                padding: 10px 12px;
+                gap: 8px*1;
+                align-items: flex-start;
+            }
+
+            .gallery-info {
+                gap: 8px*1;
+                min-width: 0;
+                flex: 1;
+                align-items: flex-start;
+
+                > div:last-child {
+                    min-width: 0;
+                }
+            }
+
+            .gallery-name {
+                font-size: 0.9rem;
+                line-height: 1.25;
+                word-break: break-word;
+            }
+
+            .gallery-images-count {
+                margin-top: 2px;
+            }
+
+            .selection-toggle {
+                flex-shrink: 0;
+                min-width: auto;
+                gap: 4px;
+
+                .toggle-status-label {
+                    display: none;
+                }
+
+                .selection-icon {
+                    margin-right: 4px;
+                }
+            }
+        }
+
+        .gallery-view-status {
+            grid-template-columns: 1fr auto auto;
+            grid-template-areas:
+                "link link share"
+                "label status status";
+            align-items: center;
+            gap: 8px*1 8px*1;
+            padding: 12px;
+
+            .link-group {
+                grid-area: link;
+                min-width: 0;
+                flex-wrap: nowrap;
+                gap: 8px*0.5;
+                .link.button {
+                    white-space: nowrap;
+                    font-size: 0.85rem;
+                }
+                .button.icon.copy {
+                    margin-left: 0;
+                    margin-right: 0;
+                    opacity: 0.8;
+                }
+            }
+
+            .button.icon.icon-only.share {
+                grid-area: share;
+                justify-self: end;
+            }
+
+            .client-label {
+                grid-area: label;
+                text-align: left;
+                margin: 0;
+                font-size: 0.75rem;
+            }
+
+            .button.secondary.icon.public,
+            .button.secondary.icon.pin {
+                grid-area: status;
+                justify-self: end;
+                width: fit-content;
+                white-space: nowrap;
+            }
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px*1;
+            padding: 0 8px*1.5 8px*1;
+            .button {
+                flex: 1;
+                justify-content: center;
+                text-align: center;
             }
         }
     }
