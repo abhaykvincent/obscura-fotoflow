@@ -717,6 +717,11 @@
             .project-name-editor{
               margin-bottom: 0px;
               margin-top: 0px;
+              gap: 8px*0.5;
+              margin-left: 8px*1;
+              h1{
+                    text-align: center;
+              }
               .edit-pen{
                 opacity:0.9;
               }
@@ -808,9 +813,12 @@
     }
     .tabs{
 
-      max-width: calc(100vw - 8px*5);
+      max-width: calc(100vw - 8px*2);
       overflow-x: scroll;
       padding-bottom: 6px;
+      padding-left: 8px;
+      justify-content: center;
+      
       //scrollbar width
       scrollbar-width: 2px;
       //srollbar colour

@@ -1,6 +1,7 @@
 .status-pipeline-container {
   position: relative;
   margin-bottom: 8px*4;
+  margin-top: 8px*0.5;
   width: 100%;
   max-width: 100%;
   display: flex;
@@ -26,7 +27,7 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 26px;
+  border-radius: 8px*2.4;
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
 
   /* Modern custom scrollbar styling */

@@ -388,8 +388,13 @@
   }
   .editable-data{
     display: flex;
-    gap: 8px;
     align-items:center;
+    .input-edit-actions{
+      margin-left: 4px;
+      display: flex;
+      gap: 0px;
+      align-items:center;
+    }
     input{
       height: 8px*4.5;
       font-size: 1.2rem;
