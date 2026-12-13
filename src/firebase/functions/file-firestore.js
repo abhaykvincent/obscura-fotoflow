@@ -174,6 +174,96 @@ export const buildCollectionPhotoRefs = (collectionData = {}) => {
     return { refs, total: refs.length };
 };
 
+const identityTokensOf = (file) => (
+    [file?.photoId, file?.fileId, file?.id, file?.url].filter(Boolean)
+);
+
+/**
+ * Resolves the synced collection count after an upload batch, for writing to
+ * BOTH counters: `photoCount` on the collection document and the embedded
+ * `collections[].filesCount` on the project document (see
+ * collectionPhotoCountMigration.js, which syncs the same pair).
+ *
+ * Ownership: `addPhotoToCollection` already increments photoCount once per
+ * newly linked photo before `addUploadedFilesToFirestore` runs. So a batch
+ * file already represented in photoIds[]/uploadedFiles[] must NOT be counted
+ * again here (`newlyAddedCount` = 0 for the handleUpload path). Files not yet
+ * represented (dummy/legacy callers bypassing addPhotoToCollection) are the
+ * only ones this step increments for.
+ *
+ * `syncedCount` is the absolute photo count after the batch — mirrors the
+ * union read in buildCollectionPhotoRefs: unique photoIds[] plus legacy
+ * uploadedFiles[] entries not already represented, plus batch files not yet
+ * represented anywhere. Old-schema fallback: when neither array exists, the
+ * embedded filesCount is the only pre-existing count, so the batch is added
+ * to it. The same fallback applies when the arrays contain only this batch
+ * (created by addPhotoToCollection on a scalar-old collection).
+ *
+ * @returns {{ syncedCount: number, newlyAddedCount: number }}
+ */
+export const resolveSyncedPhotoCountAfterUpload = (mergedCollection = {}, embeddedFilesCount, uploadedFiles = []) => {
+    const embeddedCount = Number(embeddedFilesCount);
+    const hasEmbeddedCount = Number.isFinite(embeddedCount) && embeddedCount >= 0;
+
+    const photoIds = Array.isArray(mergedCollection.photoIds) ? mergedCollection.photoIds : [];
+    const canonicalIds = [...new Set(photoIds.filter(Boolean))];
+    const canonicalIdSet = new Set(canonicalIds);
+
+    const legacyFiles = Array.isArray(mergedCollection.uploadedFiles) ? mergedCollection.uploadedFiles : [];
+    const legacyNotRepresented = legacyFiles.filter((file) => {
+        const tokens = identityTokensOf(file);
+        return tokens.length === 0 || !tokens.some((token) => canonicalIdSet.has(token));
+    });
+
+    const representedTokens = new Set(canonicalIdSet);
+    legacyFiles.forEach((file) => identityTokensOf(file).forEach((token) => representedTokens.add(token)));
+
+    // Dedupe the batch by primary identity; token-less files cannot be
+    // deduped and are each counted once.
+    const batchTokenSet = new Set();
+    let newlyAddedCount = 0;
+    let batchRepresentedCount = 0;
+    const seenBatchIds = new Set();
+    (uploadedFiles || []).forEach((file) => {
+        const primaryId = file?.photoId || file?.fileId || file?.id || file?.url || file?.name;
+        if (primaryId) {
+            if (seenBatchIds.has(primaryId)) return;
+            seenBatchIds.add(primaryId);
+        }
+        identityTokensOf(file).forEach((token) => batchTokenSet.add(token));
+        if (identityTokensOf(file).some((token) => representedTokens.has(token))) {
+            batchRepresentedCount += 1;
+        } else {
+            newlyAddedCount += 1;
+        }
+    });
+    const uniqueBatchCount = newlyAddedCount + batchRepresentedCount;
+
+    const hasArraySource = Array.isArray(mergedCollection.photoIds) || Array.isArray(mergedCollection.uploadedFiles);
+    if (!hasArraySource) {
+        return {
+            syncedCount: (hasEmbeddedCount ? embeddedCount : 0) + newlyAddedCount,
+            newlyAddedCount,
+        };
+    }
+
+    const unionTotal = canonicalIds.length + legacyNotRepresented.length + newlyAddedCount;
+
+    // Pre-batch content = array entries predating this batch. Zero means the
+    // arrays hold only this batch (e.g. addPhotoToCollection just created
+    // photoIds[] on a scalar-old collection), so the embedded filesCount is
+    // the sole pre-existing count and must be kept as the base.
+    const preBatchCount =
+        canonicalIds.filter((id) => !batchTokenSet.has(id)).length +
+        legacyNotRepresented.filter((file) => !identityTokensOf(file).some((token) => batchTokenSet.has(token))).length;
+
+    if (hasEmbeddedCount && embeddedCount > 0 && preBatchCount === 0 && newlyAddedCount === 0 && uniqueBatchCount > 0) {
+        return { syncedCount: embeddedCount + uniqueBatchCount, newlyAddedCount };
+    }
+
+    return { syncedCount: unionTotal, newlyAddedCount };
+};
+
 /**
  * Loads a single ordered page of collection photos.
  *
@@ -277,9 +367,12 @@ export const fetchImages = async (domain, projectId, collectionId) => {
  *      which also increments collection photoCount.
  *
  * This function now only updates Collection-level metadata (galleryCover,
- * favoriteImages, smartGallery) for backward compatibility. It does NOT
- * re-increment project counters (avoid double counting) and does NOT write
- * the full photo object into uploadedFiles[].
+ * favoriteImages, smartGallery) for backward compatibility, plus syncing
+ * BOTH collection counters to the same post-upload count: photoCount on the
+ * collection doc (incremented here only for files not already counted by
+ * addPhotoToCollection) and filesCount on the embedded collections[] entry.
+ * It does NOT re-increment project counters (avoid double counting) and does
+ * NOT write the full photo object into uploadedFiles[].
  *
  * Legacy dummy-upload callers (UploadButton) still pass full photo objects;
  * those are handled here as a temporary compat path.
@@ -294,11 +387,16 @@ export const addUploadedFilesToFirestore = async (domain, projectId, collectionI
     const projectData = await getDoc(projectDocRef);
 
     if (projectData.exists()) {
-        const collectionData = await getDoc(collectionDocRef);
+        const collectionSnap = await getDoc(collectionDocRef);
 
-        if (!collectionData.exists()) {
+        if (!collectionSnap.exists()) {
             throw new Error('Collection does not exist.');
         }
+
+        // NOTE: getDoc returns a DocumentSnapshot — fields live on .data().
+        // Reading collectionSnap.photoIds/galleryCover directly (previous
+        // behavior) always yielded undefined.
+        const collectionData = collectionSnap.data() || {};
 
         // --- Collection-level metadata updates (compat) ---
         const updateData = {
@@ -318,13 +416,21 @@ export const addUploadedFilesToFirestore = async (domain, projectId, collectionI
             ];
         }
 
-        // Increment collection photoCount is handled by addPhotoToCollection
-        // (called from handleUpload for new uploads). Dummy/legacy callers
-        // that bypass addPhotoToCollection need it here; we skip when
-        // photoIds already reflect the added photos.
-        const hasPhotoIds = Array.isArray(collectionData.photoIds) && collectionData.photoIds.length > 0;
-        if (uploadedFiles.length > 0 && !hasPhotoIds) {
-            updateData.photoCount = increment(uploadedFiles.length);
+        // Keep BOTH counters in sync at the same value:
+        //   - photoCount on this collection doc (incremented below only for
+        //     batch files not already represented — handleUpload already
+        //     incremented it once per file via addPhotoToCollection, so
+        //     incrementing again here double-counted: +2N for N uploads)
+        //   - filesCount on the embedded collections[] entry (project doc),
+        //     written further below as the absolute syncedCount
+        const embeddedEntry = (projectData.data().collections || []).find((c) => c.id === collectionId) || {};
+        const { syncedCount, newlyAddedCount } = resolveSyncedPhotoCountAfterUpload(
+            { ...embeddedEntry, ...collectionData },
+            embeddedEntry.filesCount,
+            uploadedFiles
+        );
+        if (newlyAddedCount > 0) {
+            updateData.photoCount = increment(newlyAddedCount);
         }
 
         await updateDoc(collectionDocRef, updateData)
@@ -399,11 +505,14 @@ export const addUploadedFilesToFirestore = async (domain, projectId, collectionI
             projectUpdates.totalFileSize = mbToBytes(importFileSize, 'importFileSize') + (existingCounts.totalFileSize || 0);
         }
 
-        // Update project collections array metadata (galleryCover on collection entries)
+        // Update project collections array metadata (galleryCover on collection entries).
+        // filesCount must move with photoCount on every upload — it previously
+        // was spread through unchanged, so it stayed frozen at its old value.
         projectUpdates.collections = projectData.data().collections.map((collection) => {
             if (collection.id === collectionId) {
                 return {
                     ...collection,
+                    filesCount: syncedCount,
                     galleryCover: collection.galleryCover ? collection.galleryCover : uploadedFiles[0]?.url,
                     favoriteImages: collection.favoriteImages && collection.favoriteImages[0] !== ''
                         ? collection.favoriteImages
