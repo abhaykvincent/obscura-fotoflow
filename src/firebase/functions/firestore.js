@@ -14,3 +14,4 @@ export * from './dummy-firestore';
 export * from './admin-firestore';
 export * from './packages-firestore';
 export * from './selection-gallery-firestore';
+export * from './collectionPhotoCountMigration';

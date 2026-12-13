@@ -1,4 +1,4 @@
-import { mergeCollectionPhotos } from './file-firestore';
+import { mergeCollectionPhotos, resolveSyncedPhotoCountAfterUpload } from './file-firestore';
 
 describe('file-firestore - Collection photo union read', () => {
     const canonicalPhoto = (overrides = {}) => ({
@@ -88,6 +88,63 @@ describe('file-firestore - Collection photo union read', () => {
         it('handles missing/empty inputs', () => {
             expect(mergeCollectionPhotos()).toEqual([]);
             expect(mergeCollectionPhotos(undefined, [legacyPhoto()])).toHaveLength(1);
+        });
+    });
+
+    describe('resolveSyncedPhotoCountAfterUpload', () => {
+        const ids = (n, prefix = 'photo') => Array.from({ length: n }, (_, i) => `${prefix}-${i}`);
+        const batchOf = (n, prefix = 'new') => ids(n, prefix).map((photoId) => ({
+            photoId,
+            fileId: photoId,
+            url: `https://cdn/${photoId}.jpg`,
+        }));
+
+        it('regression: handleUpload batch already linked via addPhotoToCollection counts once (100 + 5 = 105, newlyAdded 0)', () => {
+            // State as seen by addUploadedFilesToFirestore: addPhotoToCollection
+            // has already arrayUnion-ed the 5 new ids and incremented photoCount.
+            const merged = { photoIds: [...ids(100), ...ids(5, 'new')], photoCount: 105 };
+            const batch = batchOf(5);
+            expect(resolveSyncedPhotoCountAfterUpload(merged, 100, batch))
+                .toEqual({ syncedCount: 105, newlyAddedCount: 0 });
+        });
+
+        it('dummy/legacy batch not yet represented counts in this step (100 + 5, newlyAdded 5)', () => {
+            const merged = { photoIds: ids(100), photoCount: 100 };
+            expect(resolveSyncedPhotoCountAfterUpload(merged, 100, batchOf(5)))
+                .toEqual({ syncedCount: 105, newlyAddedCount: 5 });
+        });
+
+        it('scalar-old collection (photoIds created by this batch) keeps embedded filesCount as base', () => {
+            const merged = { photoIds: ids(5, 'new'), photoCount: 105 };
+            expect(resolveSyncedPhotoCountAfterUpload(merged, 100, batchOf(5)))
+                .toEqual({ syncedCount: 105, newlyAddedCount: 0 });
+        });
+
+        it('no arrays anywhere: embedded filesCount + batch', () => {
+            expect(resolveSyncedPhotoCountAfterUpload({}, 100, batchOf(5)))
+                .toEqual({ syncedCount: 105, newlyAddedCount: 5 });
+        });
+
+        it('hybrid: legacy uploadedFiles not represented in photoIds are included', () => {
+            const merged = {
+                photoIds: ids(5, 'new'),
+                uploadedFiles: ids(100, 'legacy').map((id) => ({ id, url: `https://cdn/${id}.jpg` })),
+            };
+            expect(resolveSyncedPhotoCountAfterUpload(merged, 100, batchOf(5)))
+                .toEqual({ syncedCount: 105, newlyAddedCount: 0 });
+        });
+
+        it('brand-new collection: first batch of 5 lands at 5, not the duplicate batch entry', () => {
+            const batch = batchOf(5);
+            expect(resolveSyncedPhotoCountAfterUpload({ photoIds: [] }, undefined, batch))
+                .toEqual({ syncedCount: 5, newlyAddedCount: 5 });
+            expect(resolveSyncedPhotoCountAfterUpload({ photoIds: ids(5, 'new') }, undefined, [...batch, ...batch]))
+                .toEqual({ syncedCount: 5, newlyAddedCount: 0 });
+        });
+
+        it('empty batch leaves the count unchanged', () => {
+            expect(resolveSyncedPhotoCountAfterUpload({ photoIds: ids(100) }, 100, []))
+                .toEqual({ syncedCount: 100, newlyAddedCount: 0 });
         });
     });
 });
