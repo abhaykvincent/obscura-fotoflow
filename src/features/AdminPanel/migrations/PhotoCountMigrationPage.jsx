@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { showAlert } from '../../../app/slices/alertSlice';
 import {
@@ -21,8 +21,57 @@ export const PhotoCountMigrationPage = () => {
     const [progress, setProgress] = useState(null);
     const [confirmingRun, setConfirmingRun] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const controlsRef = useRef(null);
+    // Stats only revealed while the controls group is in its natural
+    // (unstuck) position at the top of the page; as soon as the group
+    // is pinned by sticky positioning on scroll, stats collapse and
+    // only actions/progress remain visible.
+    const [isAtTop, setIsAtTop] = useState(true);
 
     const isBusy = phase === 'scanning' || phase === 'running';
+
+    useEffect(() => {
+        // The app scrolls inside <main> (App.scss: overflow-y: scroll),
+        // not the window — listen on that scroller when present.
+        const controls = controlsRef.current;
+        const scroller = controls?.closest('main') || document.scrollingElement || document;
+        const isWindowScroller = scroller === document || scroller === document.scrollingElement;
+        // Window scrolling pins below the fixed app header ($header-height:
+        // 60px); inside <main> the pinned offset is its scrollport top (0).
+        const pinOffset = isWindowScroller ? 60 : 0;
+
+        let frame = null;
+        const updateIsAtTop = () => {
+            const el = controlsRef.current;
+            if (!el) {
+                setIsAtTop(true);
+                return;
+            }
+            const scrollerTop = isWindowScroller ? 0 : scroller.getBoundingClientRect().top;
+            const relativeTop = el.getBoundingClientRect().top - scrollerTop;
+            // Pinned iff the group sits at (within a couple px of — the
+            // scroller's border adds ~1px) its sticky offset. Directly
+            // checking the live rect avoids cache drift while stuck.
+            const isPinned = relativeTop <= pinOffset + 2;
+            setIsAtTop(!isPinned);
+        };
+        const handleScroll = () => {
+            if (frame !== null) return;
+            frame = window.requestAnimationFrame(() => {
+                frame = null;
+                updateIsAtTop();
+            });
+        };
+
+        updateIsAtTop();
+        scroller.addEventListener('scroll', handleScroll, { passive: true });
+        window.addEventListener('resize', handleScroll);
+        return () => {
+            if (frame !== null) window.cancelAnimationFrame(frame);
+            scroller.removeEventListener('scroll', handleScroll);
+            window.removeEventListener('resize', handleScroll);
+        };
+    }, []);
 
     const filteredRows = useMemo(() => {
         if (!searchQuery) return rows;
@@ -106,6 +155,7 @@ export const PhotoCountMigrationPage = () => {
                 </ol>
             </section>
 
+            <div ref={controlsRef} className="migration-controls">
             <div className="migration-actions">
                 <div className={`button secondary ${isBusy ? 'disabled' : ''}`} onClick={!isBusy ? handleScan : undefined}>
                     {phase === 'scanning' ? 'Scanning...' : 'Scan (Dry Run)'}
@@ -137,7 +187,7 @@ export const PhotoCountMigrationPage = () => {
             )}
 
             {stats.length > 0 && (
-                <div className="migration-stats">
+                <div className={`migration-stats${isAtTop ? '' : ' is-collapsed'}`}>
                     {stats.map((stat) => (
                         <div key={stat.label} className="migration-stat">
                             <span className="stat-value">{stat.value}</span>
@@ -146,6 +196,7 @@ export const PhotoCountMigrationPage = () => {
                     ))}
                 </div>
             )}
+            </div>
 
             {rows.length > 0 && (
                 <section className="migration-section">
