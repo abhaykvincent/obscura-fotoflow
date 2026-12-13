@@ -11,11 +11,11 @@ describe('resolveRealPhotoCount', () => {
         })).toEqual({ count: 2, source: 'photoIds', schema: 'new' });
     });
 
-    it('new schema: empty photoIds is a real count of 0, not a fallback', () => {
+    it('new schema: empty photoIds with no legacy files is a real count of 0, not a fallback', () => {
         expect(resolveRealPhotoCount({
             embeddedCollection: { filesCount: 99 },
             collectionDoc: { photoIds: [] },
-        })).toEqual({ count: 0, source: 'photoIds', schema: 'new' });
+        })).toEqual({ count: 0, source: 'uploadedFiles', schema: 'old' });
     });
 
     it('old schema: falls back to embedded filesCount when there is no collection doc', () => {
@@ -30,6 +30,39 @@ describe('resolveRealPhotoCount', () => {
             embeddedCollection: { filesCount: 7 },
             collectionDoc: { photoCount: 3 },
         })).toEqual({ count: 7, source: 'filesCount', schema: 'old' });
+    });
+
+    it('hybrid: old-schema project with recent new-schema uploads counts photoIds + unrepresented legacy uploadedFiles', () => {
+        // Legacy photos live in embedded uploadedFiles; only the recent upload is canonical.
+        // The legacy entry already migrated ({fileId: 'new-1'}) must not double-count.
+        expect(resolveRealPhotoCount({
+            embeddedCollection: {
+                filesCount: 99,
+                uploadedFiles: [{ id: 'old-1', url: 'u-old-1' }, { fileId: 'new-1' }],
+            },
+            collectionDoc: { photoIds: ['new-1'] },
+        })).toEqual({ count: 2, source: 'photoIds+uploadedFiles', schema: 'hybrid' });
+    });
+
+    it('hybrid: legacy uploadedFiles on the collection doc itself are counted alongside photoIds', () => {
+        expect(resolveRealPhotoCount({
+            embeddedCollection: { filesCount: 5 },
+            collectionDoc: { photoIds: ['n1', 'n2'], uploadedFiles: [{ id: 'l1' }, { id: 'l2' }, { url: 'n1' }] },
+        })).toEqual({ count: 4, source: 'photoIds+uploadedFiles', schema: 'hybrid' });
+    });
+
+    it('old schema: uploadedFiles array alone is the count when there are no photoIds', () => {
+        expect(resolveRealPhotoCount({
+            embeddedCollection: { filesCount: 99 },
+            collectionDoc: { photoIds: [], uploadedFiles: [{ id: 'a' }, { id: 'b' }] },
+        })).toEqual({ count: 2, source: 'uploadedFiles', schema: 'old' });
+    });
+
+    it('old schema: doc without photoIds but with embedded uploadedFiles uses the legacy array, not stale filesCount', () => {
+        expect(resolveRealPhotoCount({
+            embeddedCollection: { filesCount: 99, uploadedFiles: [{ id: 'a' }] },
+            collectionDoc: { photoCount: 3 },
+        })).toEqual({ count: 1, source: 'uploadedFiles', schema: 'old' });
     });
 
     it('returns null when neither source exists', () => {

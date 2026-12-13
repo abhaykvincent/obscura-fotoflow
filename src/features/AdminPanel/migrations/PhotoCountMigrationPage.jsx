@@ -79,6 +79,7 @@ export const PhotoCountMigrationPage = () => {
         { label: 'Projects Scanned', value: summary.projectsScanned },
         { label: 'Collections', value: summary.collectionsScanned },
         { label: 'New Schema (photoIds)', value: summary.newSchema },
+        { label: 'Hybrid (legacy + recent)', value: summary.hybridSchema },
         { label: 'Old Schema (filesCount)', value: summary.oldSchema },
         { label: summary.updated ? 'Updated' : 'Needs Update', value: summary.updated || summary.pending },
         { label: 'Already Correct', value: summary.alreadyCorrect },
@@ -99,7 +100,8 @@ export const PhotoCountMigrationPage = () => {
                 </p>
                 <ol>
                     <li><strong>New schema</strong> — the collection document exists: the real count is its unique <code>photoIds</code> length.</li>
-                    <li><strong>Old schema</strong> — no usable <code>photoIds</code>: the real count is the embedded collection&apos;s <code>filesCount</code> in the project document; a minimal collection document is created if none exists.</li>
+                    <li><strong>Hybrid</strong> — old-schema project with recent new-schema uploads: legacy <code>uploadedFiles</code> entries not already represented in <code>photoIds</code> (matched on photoId/fileId/id/url) are added to the canonical count, so neither the legacy nor the recent photos are missed or double-counted.</li>
+                    <li><strong>Old schema</strong> — no usable <code>photoIds</code>: the real count is the embedded collection&apos;s <code>uploadedFiles</code>, or its <code>filesCount</code> in the project document when no files array exists; a minimal collection document is created if none exists.</li>
                     <li>Collections with neither source are <strong>skipped</strong> (reported below, never guessed). Fields already holding the real count are not rewritten, so re-running is idempotent.</li>
                 </ol>
             </section>

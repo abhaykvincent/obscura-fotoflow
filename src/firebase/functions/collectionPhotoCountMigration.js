@@ -9,10 +9,15 @@ import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore
  * legacy `collections[].filesCount`). It now lives on the collection
  * document itself: studios/{domain}/projects/{projectId}/collections/{collectionId}.photoCount
  *
- * Real count source of truth:
- *  1. New schema — collection document exists: count its unique photoIds[].
- *  2. Old schema — no usable photoIds[]: the embedded collection's filesCount
- *     in the project document.
+ * Real count source of truth (mirrors buildCollectionPhotoRefs in
+ * file-firestore.js, which is what the gallery actually displays):
+ *  1. New schema — collection document with photoIds[]: unique photoIds.
+ *  2. Hybrid — old-schema project with recent new-schema uploads: legacy
+ *     uploadedFiles[] entries NOT already represented in photoIds[] (matched
+ *     on photoId/fileId/id/url) are added to the unique photoIds count.
+ *     Counting photoIds alone would undercount these collections.
+ *  3. Old schema — no photoIds/uploadedFiles arrays anywhere: the embedded
+ *     collection's filesCount in the project document.
  *
  * Collections with neither source are skipped (no source of truth to recount
  * from) and reported, never guessed. The real count is written to BOTH
@@ -27,14 +32,40 @@ const toCount = (value) => {
 };
 
 /**
- * Resolve the real photo count for one collection.
+ * Count the union of canonical photoIds[] and legacy uploadedFiles[] entries
+ * not already represented by a canonical photoId — identical semantics to
+ * buildCollectionPhotoRefs (file-firestore.js) so the migrated count matches
+ * the total the gallery displays.
+ */
+export const countCollectionPhotoRefs = (mergedCollection = {}) => {
+    const photoIds = Array.isArray(mergedCollection.photoIds) ? mergedCollection.photoIds : [];
+    const canonicalIds = [...new Set(photoIds.filter(Boolean))];
+    const canonicalIdSet = new Set(canonicalIds);
+
+    const legacyCount = (mergedCollection.uploadedFiles || []).filter((file) => {
+        const tokens = [file?.photoId, file?.fileId, file?.id, file?.url].filter(Boolean);
+        return tokens.length === 0 || !tokens.some((token) => canonicalIdSet.has(token));
+    }).length;
+
+    return { canonicalCount: canonicalIds.length, legacyCount, total: canonicalIds.length + legacyCount };
+};
+
+/**
+ * Resolve the real photo count for one collection, on the merged
+ * embedded+subcollection view (same spread fetchProject uses).
  *
- * @returns {{count: number, source: 'photoIds'|'filesCount', schema: 'new'|'old'}|null}
+ * @returns {{count: number, source: string, schema: 'new'|'hybrid'|'old'}|null}
  */
 export const resolveRealPhotoCount = ({ embeddedCollection, collectionDoc } = {}) => {
-    if (collectionDoc && Array.isArray(collectionDoc.photoIds)) {
-        const uniqueIds = [...new Set(collectionDoc.photoIds.filter(Boolean))];
-        return { count: uniqueIds.length, source: 'photoIds', schema: 'new' };
+    const merged = { ...(embeddedCollection || {}), ...(collectionDoc || {}) };
+
+    if (Array.isArray(merged.photoIds) || Array.isArray(merged.uploadedFiles)) {
+        const { canonicalCount, legacyCount, total } = countCollectionPhotoRefs(merged);
+        const source = canonicalCount > 0 && legacyCount > 0
+            ? 'photoIds+uploadedFiles'
+            : canonicalCount > 0 ? 'photoIds' : 'uploadedFiles';
+        const schema = canonicalCount > 0 && legacyCount > 0 ? 'hybrid' : canonicalCount > 0 ? 'new' : 'old';
+        return { count: total, source, schema };
     }
 
     const filesCount = toCount(embeddedCollection?.filesCount);
@@ -102,6 +133,7 @@ const emptySummary = () => ({
     projectsScanned: 0,
     collectionsScanned: 0,
     newSchema: 0,
+    hybridSchema: 0,
     oldSchema: 0,
     pending: 0,
     alreadyCorrect: 0,
@@ -116,6 +148,7 @@ const summarizeRows = (summary, rows) => {
     rows.forEach((row) => {
         summary.collectionsScanned += 1;
         if (row.schema === 'new') summary.newSchema += 1;
+        if (row.schema === 'hybrid') summary.hybridSchema += 1;
         if (row.schema === 'old') summary.oldSchema += 1;
         if (row.result === 'pending') summary.pending += 1;
         if (row.result === 'already-correct') summary.alreadyCorrect += 1;
