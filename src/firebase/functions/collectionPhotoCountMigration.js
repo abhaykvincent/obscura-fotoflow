@@ -1,5 +1,5 @@
 import { db } from '../app';
-import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 
 /**
  * Collection photoCount recount — platform-wide migration (all studios).
@@ -15,8 +15,10 @@ import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
  *     in the project document.
  *
  * Collections with neither source are skipped (no source of truth to recount
- * from) and reported, never guessed. Writes only happen when the stored
- * photoCount differs from the real count, so re-running is idempotent.
+ * from) and reported, never guessed. The real count is written to BOTH
+ * fields — embedded collections[].filesCount on the project document and
+ * photoCount on the collection document — and only where they differ, so
+ * re-running is idempotent.
  */
 
 const toCount = (value) => {
@@ -60,11 +62,19 @@ export const buildCollectionPhotoCountRows = (domain, projectId, projectData = {
         const embeddedCollection = embeddedById.get(collectionId) || null;
         const collectionDoc = collectionDocsById[collectionId] || null;
         const resolved = resolveRealPhotoCount({ embeddedCollection, collectionDoc });
-        const currentPhotoCount = toCount(collectionDoc?.photoCount ?? embeddedCollection?.photoCount);
+        const currentPhotoCount = toCount(collectionDoc?.photoCount);
+        const currentFilesCount = toCount(embeddedCollection?.filesCount);
+
+        // Both fields must hold the real count. A missing subcollection doc
+        // counts as drift (run creates it); a collection that only exists in
+        // the subcollection has no embedded entry to sync.
+        const needsSubcollectionUpdate = Boolean(resolved) && currentPhotoCount !== resolved.count;
+        const needsEmbeddedUpdate = Boolean(resolved) && Boolean(embeddedCollection) && currentFilesCount !== resolved.count;
+        const needsUpdate = needsSubcollectionUpdate || needsEmbeddedUpdate;
 
         let result = 'skipped';
-        if (resolved && currentPhotoCount !== resolved.count) result = 'pending';
-        if (resolved && currentPhotoCount === resolved.count) result = 'already-correct';
+        if (needsUpdate) result = 'pending';
+        if (resolved && !needsUpdate) result = 'already-correct';
 
         return {
             domain,
@@ -73,11 +83,15 @@ export const buildCollectionPhotoCountRows = (domain, projectId, projectData = {
             collectionId,
             collectionName: collectionDoc?.name || embeddedCollection?.name || collectionId,
             hasCollectionDoc: Boolean(collectionDoc),
+            hasEmbeddedCollection: Boolean(embeddedCollection),
             schema: resolved?.schema || 'unknown',
             source: resolved?.source || 'none',
             currentPhotoCount,
+            currentFilesCount,
             realPhotoCount: resolved?.count ?? null,
-            needsUpdate: result === 'pending',
+            needsSubcollectionUpdate,
+            needsEmbeddedUpdate,
+            needsUpdate,
             result,
         };
     });
@@ -93,6 +107,8 @@ const emptySummary = () => ({
     alreadyCorrect: 0,
     skipped: 0,
     updated: 0,
+    embeddedUpdated: 0,
+    subcollectionUpdated: 0,
     failed: 0,
 });
 
@@ -150,44 +166,71 @@ export const scanCollectionPhotoCountMigration = async ({ onProgress } = {}) => 
 };
 
 /**
- * Run the migration: recount every collection and write photoCount onto its
- * collection document (creating a minimal doc for old-schema collections that
- * only exist embedded in the project document). Batched (400/op) and
- * idempotent — rows already correct are not rewritten.
+ * Run the migration: recount every collection and write the real count to
+ * BOTH fields — photoCount on its collection document (creating a minimal
+ * doc for old-schema collections that only exist embedded) and filesCount
+ * on its embedded collections[] entry in the project document.
+ *
+ * Writes are grouped per project (one batch: the project doc + its
+ * collection docs) and idempotent — rows already correct in both fields
+ * are not rewritten. The project doc is re-read at write time so the
+ * embedded-array update never clobbers fresher embedded fields.
  */
 export const runCollectionPhotoCountMigration = async ({ onProgress } = {}) => {
     const { rows, summary } = await scanCollectionPhotoCountMigration({ onProgress });
     const pendingRows = rows.filter((row) => row.needsUpdate);
 
-    let batch = writeBatch(db);
-    let batchRows = [];
+    const rowsByProject = new Map();
+    pendingRows.forEach((row) => {
+        const key = `${row.domain}/${row.projectId}`;
+        if (!rowsByProject.has(key)) rowsByProject.set(key, []);
+        rowsByProject.get(key).push(row);
+    });
 
-    const flushBatch = async () => {
-        if (batchRows.length === 0) return;
+    for (const [key, projectRows] of rowsByProject) {
+        const [domain, projectId] = [projectRows[0].domain, projectRows[0].projectId];
+        const projectRef = doc(db, 'studios', domain, 'projects', projectId);
+
+        let embeddedSynced = 0;
         try {
-            await batch.commit();
-            batchRows.forEach((row) => { row.result = 'updated'; });
-            summary.updated += batchRows.length;
-        } catch (error) {
-            batchRows.forEach((row) => { row.result = 'failed'; row.error = error.message; });
-            summary.failed += batchRows.length;
-        }
-        batch = writeBatch(db);
-        batchRows = [];
-        onProgress?.({ phase: 'run', ...summary });
-    };
+            const batch = writeBatch(db);
 
-    for (const row of pendingRows) {
-        const collectionRef = doc(db, 'studios', row.domain, 'projects', row.projectId, 'collections', row.collectionId);
-        if (row.hasCollectionDoc) {
-            batch.update(collectionRef, { photoCount: row.realPhotoCount });
-        } else {
-            batch.set(collectionRef, { id: row.collectionId, name: row.collectionName, photoCount: row.realPhotoCount }, { merge: true });
+            // Sync embedded collections[].filesCount on the project document.
+            if (projectRows.some((row) => row.needsEmbeddedUpdate)) {
+                const projectSnap = await getDoc(projectRef);
+                if (!projectSnap.exists()) throw new Error(`Project not found: ${key}`);
+                const realById = new Map(projectRows.map((row) => [row.collectionId, row.realPhotoCount]));
+                const embedded = Array.isArray(projectSnap.data().collections) ? projectSnap.data().collections : [];
+                const updatedEmbedded = embedded.map((entry) => {
+                    if (!realById.has(entry.id)) return entry;
+                    embeddedSynced += 1;
+                    return { ...entry, filesCount: realById.get(entry.id) };
+                });
+                if (embeddedSynced > 0) batch.update(projectRef, { collections: updatedEmbedded });
+            }
+
+            // Sync photoCount on each collection subcollection document.
+            projectRows.filter((row) => row.needsSubcollectionUpdate).forEach((row) => {
+                const collectionRef = doc(db, 'studios', domain, 'projects', projectId, 'collections', row.collectionId);
+                if (row.hasCollectionDoc) {
+                    batch.update(collectionRef, { photoCount: row.realPhotoCount });
+                } else {
+                    batch.set(collectionRef, { id: row.collectionId, name: row.collectionName, photoCount: row.realPhotoCount }, { merge: true });
+                }
+            });
+
+            await batch.commit();
+            projectRows.forEach((row) => { row.result = 'updated'; });
+            summary.updated += projectRows.length;
+            summary.embeddedUpdated += embeddedSynced;
+            summary.subcollectionUpdated += projectRows.filter((row) => row.needsSubcollectionUpdate).length;
+        } catch (error) {
+            projectRows.forEach((row) => { row.result = 'failed'; row.error = error.message; });
+            summary.failed += projectRows.length;
         }
-        batchRows.push(row);
-        if (batchRows.length >= 400) await flushBatch();
+
+        onProgress?.({ phase: 'run', ...summary });
     }
-    await flushBatch();
 
     onProgress?.({ phase: 'run', ...summary });
     return { rows, summary };

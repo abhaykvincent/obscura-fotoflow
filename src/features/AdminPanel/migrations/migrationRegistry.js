@@ -11,7 +11,7 @@ export const MIGRATIONS = [
         slug: 'photo-count-recount',
         id: 'MIG-007',
         name: 'Collection Photo Count Recount',
-        target: 'collections/{collectionId}.photoCount',
+        target: 'projects/{projectId}.collections[].filesCount + collections/{collectionId}.photoCount',
         scope: 'All Studios',
         status: 'ready',
         progress: 0,

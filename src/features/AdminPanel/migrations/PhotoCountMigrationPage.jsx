@@ -93,13 +93,14 @@ export const PhotoCountMigrationPage = () => {
                     A collection&apos;s photo count moved from the embedded <code>collections[].photoCount</code> field
                     on the project document to the <code>photoCount</code> field on the collection document
                     (<code>studios/&#123;domain&#125;/projects/&#123;projectId&#125;/collections/&#123;collectionId&#125;</code>).
-                    This migration recounts every collection in every studio and writes the real count onto its
-                    collection document:
+                    This migration recounts every collection in every studio and writes the real count to
+                    <strong> both</strong> fields — <code>photoCount</code> on the collection document and
+                    <code>filesCount</code> on the embedded <code>collections[]</code> entry in the project document:
                 </p>
                 <ol>
                     <li><strong>New schema</strong> — the collection document exists: the real count is its unique <code>photoIds</code> length.</li>
                     <li><strong>Old schema</strong> — no usable <code>photoIds</code>: the real count is the embedded collection&apos;s <code>filesCount</code> in the project document; a minimal collection document is created if none exists.</li>
-                    <li>Collections with neither source are <strong>skipped</strong> (reported below, never guessed). Already-correct counts are not rewritten, so re-running is idempotent.</li>
+                    <li>Collections with neither source are <strong>skipped</strong> (reported below, never guessed). Fields already holding the real count are not rewritten, so re-running is idempotent.</li>
                 </ol>
             </section>
 
@@ -171,7 +172,8 @@ export const PhotoCountMigrationPage = () => {
                                     <th>COLLECTION</th>
                                     <th>SCHEMA</th>
                                     <th>SOURCE</th>
-                                    <th>CURRENT</th>
+                                    <th>CURRENT (photoCount)</th>
+                                    <th>CURRENT (filesCount)</th>
                                     <th>REAL</th>
                                     <th>RESULT</th>
                                 </tr>
@@ -185,12 +187,13 @@ export const PhotoCountMigrationPage = () => {
                                         <td>{row.schema}</td>
                                         <td>{row.source}</td>
                                         <td>{row.currentPhotoCount ?? '—'}</td>
+                                        <td>{row.currentFilesCount ?? '—'}</td>
                                         <td>{row.realPhotoCount ?? '—'}</td>
                                         <td>{row.result}</td>
                                     </tr>
                                 ))}
                                 {filteredRows.length === 0 && (
-                                    <tr><td colSpan="8">No collections match your search</td></tr>
+                                    <tr><td colSpan="9">No collections match your search</td></tr>
                                 )}
                             </tbody>
                         </table>

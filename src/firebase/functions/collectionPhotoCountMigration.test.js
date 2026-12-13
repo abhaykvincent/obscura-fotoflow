@@ -53,13 +53,27 @@ describe('buildCollectionPhotoCountRows', () => {
 
         expect(rows).toHaveLength(3);
         expect(rows.find((r) => r.collectionId === 'c-old')).toMatchObject({
-            schema: 'old', source: 'filesCount', realPhotoCount: 12, currentPhotoCount: null, needsUpdate: true, hasCollectionDoc: false,
+            schema: 'old', source: 'filesCount', realPhotoCount: 12, currentPhotoCount: null, currentFilesCount: 12,
+            needsSubcollectionUpdate: true, needsEmbeddedUpdate: false, needsUpdate: true, hasCollectionDoc: false,
         });
+        // Subcollection photoCount is correct but embedded filesCount drifted -> still pending (both fields must sync)
         expect(rows.find((r) => r.collectionId === 'c-both')).toMatchObject({
-            schema: 'new', source: 'photoIds', realPhotoCount: 3, currentPhotoCount: 3, result: 'already-correct', needsUpdate: false,
+            schema: 'new', source: 'photoIds', realPhotoCount: 3, currentPhotoCount: 3, currentFilesCount: 50,
+            needsSubcollectionUpdate: false, needsEmbeddedUpdate: true, result: 'pending', needsUpdate: true,
         });
         expect(rows.find((r) => r.collectionId === 'c-new')).toMatchObject({
-            schema: 'new', realPhotoCount: 1, currentPhotoCount: 9, needsUpdate: true, hasCollectionDoc: true,
+            schema: 'new', realPhotoCount: 1, currentPhotoCount: 9, currentFilesCount: null,
+            needsSubcollectionUpdate: true, needsEmbeddedUpdate: false, needsUpdate: true, hasCollectionDoc: true,
         });
+    });
+
+    it('marks already-correct only when BOTH fields match the real count', () => {
+        const rows = buildCollectionPhotoCountRows('studio-a', 'proj-1', {
+            collections: [{ id: 'c1', name: 'Synced', filesCount: 2 }],
+        }, {
+            c1: { name: 'Synced', photoIds: ['p1', 'p2'], photoCount: 2 },
+        });
+
+        expect(rows[0]).toMatchObject({ result: 'already-correct', needsUpdate: false });
     });
 });
