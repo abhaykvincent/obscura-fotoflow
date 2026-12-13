@@ -1,14 +1,16 @@
 import React, { useState, useMemo } from 'react';
 
-// Dummy data — placeholder until wired to real migration state
-// (see src/firebase/functions/photoMigration.js).
+// Dummy data — platform-wide Fotoflow migrations that affect every studio's
+// data. Placeholder until wired to the real migration runners in
+// src/firebase/functions/ (user-firestore, subscription, project-firestore,
+// selection-gallery-firestore, photoMigration, storageAccounting).
 const DUMMY_MIGRATIONS = [
-    { id: 'MIG-1001', project: 'Wedding — Smith', studio: 'Lens & Light', domain: 'lensandlight', type: 'Photo Migration', status: 'completed', progress: 100 },
-    { id: 'MIG-1002', project: 'Engagement — Doe', studio: 'Aperture Studio', domain: 'aperturestudio', type: 'Photo Migration', status: 'in-progress', progress: 64 },
-    { id: 'MIG-1003', project: 'Product Shoot', studio: 'Pixel Perfect', domain: 'pixelperfect', type: 'Selection Gallery', status: 'in-progress', progress: 32 },
-    { id: 'MIG-1004', project: 'Family Session', studio: 'Lens & Light', domain: 'lensandlight', type: 'Storage Accounting', status: 'failed', progress: 87 },
-    { id: 'MIG-1005', project: 'Corporate Event', studio: 'Frame Story', domain: 'framestory', type: 'Subscription v2', status: 'completed', progress: 100 },
-    { id: 'MIG-1006', project: 'Newborn — Lee', studio: 'Aperture Studio', domain: 'aperturestudio', type: 'Photo Migration', status: 'queued', progress: 0 },
+    { id: 'MIG-001', name: 'Users to Multi-Studio', target: 'users', scope: 'All Studios', status: 'completed', progress: 100 },
+    { id: 'MIG-002', name: 'Subscription v1 to v2', target: 'subscriptions, invoices', scope: 'All Studios', status: 'completed', progress: 100 },
+    { id: 'MIG-003', name: 'Project Validity Fields Backfill', target: 'studios/{domain}/projects', scope: 'All Studios', status: 'in-progress', progress: 68 },
+    { id: 'MIG-004', name: 'Legacy Selections to Default Gallery', target: 'selectionGalleries, selections', scope: 'All Studios', status: 'in-progress', progress: 41 },
+    { id: 'MIG-005', name: 'Legacy Photos to Project-Owned Assets', target: 'photos (Firestore + Storage)', scope: 'All Studios', status: 'queued', progress: 0 },
+    { id: 'MIG-006', name: 'Storage Usage Reconciliation', target: 'studio storage quotas', scope: 'All Studios', status: 'failed', progress: 87 },
 ];
 
 const STATUS_FILTERS = [
@@ -29,10 +31,9 @@ export const MigrationsTab = () => {
             const matchesStatus = statusFilter === 'all' || migration.status === statusFilter;
             const matchesSearch =
                 migration.id.toLowerCase().includes(query) ||
-                migration.project.toLowerCase().includes(query) ||
-                migration.studio.toLowerCase().includes(query) ||
-                migration.domain.toLowerCase().includes(query) ||
-                migration.type.toLowerCase().includes(query);
+                migration.name.toLowerCase().includes(query) ||
+                migration.target.toLowerCase().includes(query) ||
+                migration.scope.toLowerCase().includes(query);
 
             return matchesStatus && matchesSearch;
         });
@@ -72,9 +73,8 @@ export const MigrationsTab = () => {
                         <thead>
                             <tr>
                                 <th>MIGRATION</th>
-                                <th>PROJECT</th>
-                                <th>STUDIO</th>
-                                <th>TYPE</th>
+                                <th>DATA AFFECTED</th>
+                                <th>SCOPE</th>
                                 <th>STATUS</th>
                                 <th>PROGRESS</th>
                                 <th>Actions</th>
@@ -83,10 +83,9 @@ export const MigrationsTab = () => {
                         <tbody>
                             {filteredMigrations.map((migration) => (
                                 <tr key={migration.id} className="clickable-row">
-                                    <td>{migration.id}</td>
-                                    <td>{migration.project}</td>
-                                    <td>{migration.studio}</td>
-                                    <td>{migration.type}</td>
+                                    <td>{migration.id} — {migration.name}</td>
+                                    <td>{migration.target}</td>
+                                    <td>{migration.scope}</td>
                                     <td>{migration.status}</td>
                                     <td>{migration.progress}%</td>
                                     <td className="actions"></td>
@@ -94,7 +93,7 @@ export const MigrationsTab = () => {
                             ))}
                             {filteredMigrations.length === 0 && (
                                 <tr>
-                                    <td colSpan="7">No migrations found</td>
+                                    <td colSpan="6">No migrations found</td>
                                 </tr>
                             )}
                         </tbody>
