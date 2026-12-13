@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import './UploadProgress.scss';
 import { capitalizeFirstLetter, convertMegabytes, shortenFileName } from '../../utils/stringUtils';
 import { useSelector } from 'react-redux';
+import useUploadNavigationGuard from '../../hooks/useUploadNavigationGuard';
 import {
     selectUploadStatus,
     selectUploadFilesArray,
@@ -19,6 +20,12 @@ function UploadProgress() {
     const sessionProgress = useSelector(selectSessionProgress);
     const totalFilesCount = useSelector(selectTotalFilesCount);
     const completedFilesCount = useSelector(selectCompletedFilesCount);
+
+    // Block accidental tab close/refresh/browser Back while an upload is running
+    // so an in-flight transfer cannot be silently cancelled.
+    const isUploadInProgress =
+        uploadStatus === UPLOAD_SESSION_STATUS.OPEN || uploadStatus === 'open';
+    useUploadNavigationGuard(isUploadInProgress);
 
     const [modalState, setModalState] = useState('close');
     const [removingFileIds, setRemovingFileIds] = useState(new Set());

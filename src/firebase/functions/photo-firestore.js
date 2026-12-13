@@ -654,10 +654,20 @@ export const addPhotoToCollection = async (domain, projectId, collectionId, phot
         throw new Error(`Collection ${collectionId} does not exist in project ${projectId}.`);
     }
 
-    await updateDoc(cRef, {
+    // Increment photoCount only when this call actually links the photo;
+    // arrayUnion alone is idempotent, so counting unconditionally double-
+    // counted retries/replays of the same photoId.
+    const cData = cSnap.data() || {};
+    const alreadyInCollection = Array.isArray(cData.photoIds) && cData.photoIds.includes(photoId);
+
+    const collectionUpdate = {
         photoIds: arrayUnion(photoId),
         updatedAt: Date.now(),
-    });
+    };
+    if (!alreadyInCollection) {
+        collectionUpdate.photoCount = increment(1);
+    }
+    await updateDoc(cRef, collectionUpdate);
 
     // 3. Add collectionId to Project Photo.collectionIds[] (reverse lookup)
     const photoRef = doc(photosCollectionRef(domain, projectId), photoId);
@@ -672,12 +682,7 @@ export const addPhotoToCollection = async (domain, projectId, collectionId, phot
         }
     }
 
-    // 4. Increment collection photo count
-    await updateDoc(cRef, {
-        photoCount: increment(1),
-    });
-
-    return { photoId, collectionId, created };
+    return { photoId, collectionId, created, alreadyInCollection, counted: !alreadyInCollection };
 };
 
 /**
@@ -697,12 +702,18 @@ export const removePhotoFromCollection = async (domain, projectId, collectionId,
         throw new Error(`Collection ${collectionId} does not exist.`);
     }
 
-    // Remove photoId from Collection.photoIds[]
-    await updateDoc(cRef, {
+    // Remove photoId from Collection.photoIds[]; decrement only when the
+    // photo was actually linked, so repeated removes cannot go negative.
+    const cData = cSnap.data() || {};
+    const wasInCollection = Array.isArray(cData.photoIds) && cData.photoIds.includes(photoId);
+    const collectionUpdate = {
         photoIds: arrayRemove(photoId),
-        photoCount: increment(-1),
         updatedAt: Date.now(),
-    });
+    };
+    if (wasInCollection) {
+        collectionUpdate.photoCount = increment(-1);
+    }
+    await updateDoc(cRef, collectionUpdate);
 
     // Remove collectionId from Project Photo.collectionIds[]
     const photoRef = doc(photosCollectionRef(domain, projectId), photoId);
@@ -717,7 +728,7 @@ export const removePhotoFromCollection = async (domain, projectId, collectionId,
         }
     }
 
-    return { photoId, collectionId, removed: true };
+    return { photoId, collectionId, removed: wasInCollection };
 };
 
 /**

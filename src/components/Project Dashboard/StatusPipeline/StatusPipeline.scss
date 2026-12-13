@@ -1,6 +1,7 @@
 .status-pipeline-container {
   position: relative;
-  margin-bottom: 8px*4;
+  margin-bottom: 8px*2;
+  margin-top: 8px*0.5;
   width: 100%;
   max-width: 100%;
   display: flex;
@@ -9,12 +10,67 @@
   gap: 12px;
 }
 
+/* Edge shadows hint that more tabs are hidden past the overflow. The shell is
+   the positioned parent so the overlays stay fixed while the tabs scroll. */
+.status-pipeline-scroll-shell {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 8px*2.4;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    width: 56px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 2;
+    border-radius: inherit;
+    transition: opacity 0.28s ease;
+  }
+
+  &::before {
+    left: 1px;
+    background: linear-gradient(
+      to right,
+      rgba(13, 13, 13, 0.92) 0%,
+      rgba(13, 13, 13, 0.6) 45%,
+      rgba(13, 13, 13, 0) 100%
+    );
+    box-shadow: inset 14px 0 16px -14px rgba(0, 0, 0, 0.85);
+  }
+
+  &::after {
+    right: 1px;
+    background: linear-gradient(
+      to left,
+      rgba(13, 13, 13, 0.92) 0%,
+      rgba(13, 13, 13, 0.6) 45%,
+      rgba(13, 13, 13, 0) 100%
+    );
+    box-shadow: inset -14px 0 16px -14px rgba(0, 0, 0, 0.85);
+  }
+
+  &.has-overflow-left::before {
+    opacity: 1;
+  }
+
+  &.has-overflow-right::after {
+    opacity: 1;
+  }
+}
+
 .status-pipeline-wrapper {
   display: flex;
   align-items: center;
   gap: 20px;
   overflow-x: auto;
   overflow-y: hidden;
+  scroll-behavior: smooth;
   margin-left: 1px;
   max-width: calc(100vw - 8px * 2.1);
   flex-wrap: nowrap;
@@ -24,8 +80,8 @@
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px*2.4;
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
 
   /* Modern custom scrollbar styling */

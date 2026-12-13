@@ -22,6 +22,7 @@ import { SupportTab } from './tabs/SupportTab';
 import { PricingTab } from './tabs/PricingTab'; // Import Pricing Tab
 import { SalesOverviewTab } from './tabs/SalesOverviewTab'; // Import Sales Overview
 import { AnalyticsTab } from './tabs/AnalyticsTab'; // Import Analytics Tab
+import { MigrationsTab } from './tabs/MigrationsTab'; // Import Migrations Tab
 
 // Hooks
 import { useAdminData } from './hooks/useAdminData';
@@ -38,6 +39,8 @@ const AI_TICKETS = [
 ];
 
 // Configuration for tabs by role
+const MIGRATIONS_TAB = { id: 'migrations', icon: 'history', label: 'Migrations' };
+
 const ADMIN_TABS = [
     { id: 'users', icon: 'user', label: 'Users' },
     { id: 'studios', icon: 'studio', label: 'Studios' },
@@ -45,6 +48,12 @@ const ADMIN_TABS = [
     { id: 'support', icon: 'ticket', label: 'Support' },
     { id: 'ai-ticket', icon: 'ai', label: 'AI Ticket' },
     { id: 'activity-log', icon: 'history', label: 'Activity Logs' },
+    MIGRATIONS_TAB,
+];
+
+// Developer previously fell back to ADMIN_TABS; keep that, now including Migrations.
+const DEVELOPER_TABS = [
+    ...ADMIN_TABS,
 ];
 
 const SALES_TABS = [
@@ -62,6 +71,13 @@ const ANALYTICS_TABS = [
     { id: 'analytics-retention', icon: 'history', label: 'Retention' },
     { id: 'analytics-leaderboard', icon: 'leads', label: 'Leaderboard' },
 ];
+
+const getTabsForRole = (role) => {
+    if (role === 'sales') return SALES_TABS;
+    if (role === 'analytics') return ANALYTICS_TABS;
+    if (role === 'developer') return DEVELOPER_TABS;
+    return ADMIN_TABS;
+};
 
 function AdminPanel() {
     const dispatch = useDispatch();
@@ -96,7 +112,7 @@ function AdminPanel() {
         
         // Determine default tab for the new role if current tab is invalid
         let newTab = selectedTab;
-        const validTabs = role === 'sales' ? SALES_TABS : (role === 'analytics' ? ANALYTICS_TABS : ADMIN_TABS);
+        const validTabs = getTabsForRole(role);
         
         if (!validTabs.find(t => t.id === selectedTab)) {
             newTab = validTabs[0].id;
@@ -138,6 +154,8 @@ function AdminPanel() {
                         </div>
                     </div>
                 );
+            case 'migrations':
+                return <MigrationsTab />;
             
             // SALES TABS
             case 'sales-overview':
@@ -183,7 +201,7 @@ function AdminPanel() {
     };
 
     // Determine which tabs to show
-    const currentTabs = selectedRole === 'sales' ? SALES_TABS : (selectedRole === 'analytics' ? ANALYTICS_TABS : ADMIN_TABS);
+    const currentTabs = getTabsForRole(selectedRole);
 
     return (
         <>

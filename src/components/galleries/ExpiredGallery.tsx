@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { Clock, CheckCircle, LayoutDashboard, CalendarOff } from 'lucide-react';
 import { requestExtension } from '../../app/slices/extensionRequestSlice';
@@ -32,7 +31,6 @@ const ExpiredGallery: React.FC<ExpiredGalleryProps> = ({
   type,
 }) => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const [isRequested, setIsRequested] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);

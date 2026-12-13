@@ -2,8 +2,7 @@ import { createSelector } from '@reduxjs/toolkit';
 import { 
     UPLOAD_PARENT_STATES, 
     UPLOAD_DERIVATIVE_STATES, 
-    UPLOAD_SESSION_STATUS,
-    REQUIRED_DERIVATIVES 
+    UPLOAD_SESSION_STATUS
 } from './uploadConstants';
 
 /**

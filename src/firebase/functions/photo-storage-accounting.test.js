@@ -18,6 +18,12 @@ const mockApplyValue = (existing, value) => {
     if (value && typeof value === 'object' && typeof value.__increment === 'number') {
         return (Number(existing) || 0) + value.__increment;
     }
+    if (value && typeof value === 'object' && Array.isArray(value.__arrayUnion)) {
+        return [...new Set([...(Array.isArray(existing) ? existing : []), ...value.__arrayUnion])];
+    }
+    if (value && typeof value === 'object' && Array.isArray(value.__arrayRemove)) {
+        return (Array.isArray(existing) ? existing : []).filter((v) => !value.__arrayRemove.includes(v));
+    }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
         const base = existing && typeof existing === 'object' && !Array.isArray(existing)
             ? { ...existing }
@@ -57,6 +63,8 @@ jest.mock('firebase/firestore', () => ({
     increment: (value) => ({ __increment: value }),
     arrayUnion: (...values) => ({ __arrayUnion: values }),
     arrayRemove: (...values) => ({ __arrayRemove: values }),
+    Timestamp: class Timestamp {},
+    documentId: () => 'documentId',
     query: (ref) => ref,
     where: () => null,
     orderBy: () => null,
@@ -76,7 +84,8 @@ jest.mock('../../utils/storageOperations', () => ({
     deleteProjectFromStorage: jest.fn(async () => {}),
 }));
 
-import { createProjectPhoto, deleteProjectPhoto, removePhotoFromCollection } from './photo-firestore';
+import { createProjectPhoto, deleteProjectPhoto, removePhotoFromCollection, addPhotoToCollection } from './photo-firestore';
+import { addUploadedFilesToFirestore } from './file-firestore';
 import { deleteProjectFromFirestore } from './project-firestore';
 
 const DOMAIN = 'monalisa';
@@ -177,6 +186,74 @@ describe('studio storage accounting regression', () => {
 
         expect(studioUsed()).toBe(before);
         expect(mockStore.has(`${PROJECT_PATH}/photos/photo-1`)).toBe(true);
+    });
+
+    it('collection counters: 100 photos + 5 uploaded = 105 in BOTH photoCount and filesCount (no double count)', async () => {
+        // Seed a gallery that already has 100 photos in both schemas.
+        seedStudioAndProject();
+        mockStore.get(PROJECT_PATH).uploadedFilesCount = 100;
+        mockStore.get(PROJECT_PATH).collections = [{ id: 'collection-1', name: 'Gallery', filesCount: 100 }];
+        const existingIds = Array.from({ length: 100 }, (_, i) => `existing-${i}`);
+        mockStore.set(`${PROJECT_PATH}/collections/collection-1`, {
+            id: 'collection-1',
+            photoIds: [...existingIds],
+            photoCount: 100,
+        });
+
+        // Mirror handleUpload: create + link each new photo, then the compat step.
+        const batch = Array.from({ length: 5 }, (_, i) => ({
+            photoId: `new-${i}`,
+            name: `new-${i}.jpg`,
+            url: `https://cdn/new-${i}.jpg`,
+            thumbUrl: `https://cdn/new-${i}.webp`,
+            originalSize: 1000,
+            lastModified: 1700000000000,
+            dateTimeOriginal: '2023-06-15T10:30:00Z',
+            dimensions: { width: 10, height: 10 },
+            storage: { webPath: `web/new-${i}.jpg`, thumbPath: `thumb/new-${i}.webp` },
+        }));
+        for (const file of batch) {
+            await addPhotoToCollection(DOMAIN, PROJECT_ID, 'collection-1', file);
+        }
+        await addUploadedFilesToFirestore(DOMAIN, PROJECT_ID, 'collection-1', 0.005, batch, undefined);
+
+        const collectionDoc = mockStore.get(`${PROJECT_PATH}/collections/collection-1`);
+        const embedded = mockStore.get(PROJECT_PATH).collections.find((c) => c.id === 'collection-1');
+        expect(collectionDoc.photoCount).toBe(105);
+        expect(embedded.filesCount).toBe(105);
+        expect(mockStore.get(PROJECT_PATH).uploadedFilesCount).toBe(105);
+    });
+
+    it('addPhotoToCollection: relinking the same photo does not increment photoCount twice', async () => {
+        seedStudioAndProject();
+        mockStore.set(`${PROJECT_PATH}/collections/collection-1`, {
+            id: 'collection-1',
+            photoIds: [],
+            photoCount: 0,
+        });
+
+        await addPhotoToCollection(DOMAIN, PROJECT_ID, 'collection-1', photoInput());
+        const retry = await addPhotoToCollection(DOMAIN, PROJECT_ID, 'collection-1', photoInput());
+
+        expect(retry.counted).toBe(false);
+        expect(mockStore.get(`${PROJECT_PATH}/collections/collection-1`).photoCount).toBe(1);
+        expect(mockStore.get(PROJECT_PATH).uploadedFilesCount).toBe(1);
+    });
+
+    it('collection unlink twice: photoCount decrements only once', async () => {
+        seedStudioAndProject();
+        await createProjectPhoto(DOMAIN, PROJECT_ID, photoInput({ collectionId: 'collection-1' }));
+        mockStore.set(`${PROJECT_PATH}/collections/collection-1`, {
+            id: 'collection-1',
+            photoIds: ['photo-1'],
+            photoCount: 1,
+        });
+
+        await removePhotoFromCollection(DOMAIN, PROJECT_ID, 'collection-1', 'photo-1');
+        const second = await removePhotoFromCollection(DOMAIN, PROJECT_ID, 'collection-1', 'photo-1');
+
+        expect(second.removed).toBe(false);
+        expect(mockStore.get(`${PROJECT_PATH}/collections/collection-1`).photoCount).toBe(0);
     });
 
     it('legacy migration policy: creating an already-accounted asset does not increment usage', async () => {

@@ -1,6 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { fullAccess } from '../../data/teams';
-import { addBudgetToFirestore, addCollectionToFirestore, addCollectionToStudioProject, addCrewToFirestore, addEventToFirestore, addExpenseToFirestore, addPaymentToFirestore, addProjectToStudio, deleteCollectionFromFirestore, deleteFileFromFirestoreAndStorage, deleteProjectFromFirestore, fetchInvitationFromFirebase, fetchProjectsFromFirestore, updateCollectionNameInFirestore, updateCollectionSelectionStatusByCollectionIdInFirestore, updateSelectionGalleryStatusByCollectionIdInFirestore, updateCollectionStatusByCollectionIdInFirestore, updateInvitationInFirebase, updateProjectNameInFirestore, updateProjectStatusInFirestore, updateProjectStorageToArchive, restoreProjectFromArchive, toggleFileFavoriteInFirestore, addProjectActivityLogInFirestore } from '../../firebase/functions/firestore';
+import { addBudgetToFirestore, addCollectionToStudioProject, addCrewToFirestore, addEventToFirestore, addExpenseToFirestore, addPaymentToFirestore, addProjectToStudio, deleteCollectionFromFirestore, deleteFileFromFirestoreAndStorage, deleteProjectFromFirestore, fetchInvitationFromFirebase, fetchProjectsFromFirestore, updateCollectionNameInFirestore, updateCollectionSelectionStatusByCollectionIdInFirestore, updateCollectionStatusByCollectionIdInFirestore, updateInvitationInFirebase, updateProjectNameInFirestore, updateProjectStatusInFirestore, updateProjectStorageToArchive, restoreProjectFromArchive, toggleFileFavoriteInFirestore, addProjectActivityLogInFirestore } from '../../firebase/functions/firestore';
 import { approveExtensionRequest } from '../../firebase/functions/studios';
 import { showAlert } from './alertSlice';
 import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
@@ -558,6 +557,19 @@ const projectsSlice = createSlice({
         }
         state.status = 'failed';
         state.error = action.error.message;
+      });
+
+      builder
+      .addCase('selectionRequest/acceptReset/fulfilled', (state, action) => {
+        const { projectId } = action.payload || {};
+        const projectToUpdate = state.data.find((project) => project.id === projectId);
+        if (projectToUpdate && Array.isArray(projectToUpdate.collections)) {
+          projectToUpdate.status = 'active';
+          projectToUpdate.collections = projectToUpdate.collections.map((collection) => {
+            if (collection.status === 'hide') return collection;
+            return { ...collection, selectionGallery: true, status: 'active' };
+          });
+        }
       });
       
       builder

@@ -99,7 +99,7 @@
         // only needs a small left offset instead of clearing the old
         // left control.
         left: 8px*1.5;
-        width: calc(100vw - 8px*10);
+        width: calc(100vw - 8px*2);
         overflow-x: scroll;
         grid-template-columns: auto 1fr auto;
         // hide scrollbar
@@ -251,7 +251,7 @@
       left: 8px*1.5;
       padding: 8px*2 8px;
       padding-bottom: 8px;
-      width: calc(100vw - 8px*8);
+      width: calc(100vw - 8px*2);
     }
     .gallary{
       width: calc(100vw - 8px*3);
@@ -645,7 +645,7 @@
       left: 8px*1.5;
       padding: 8px*1.5 0px;
       padding-right: 8px;
-      width: calc(100vw - 8px*6);
+      width: calc(100vw - 8px*2);
       /* &::after{
         position: absolute;
         right: 8px*1;
@@ -717,6 +717,12 @@
             .project-name-editor{
               margin-bottom: 0px;
               margin-top: 0px;
+              gap: 8px*0.5;
+              margin-left: 8px*1;
+              h1{
+                font-size: 2rem;;
+                    text-align: center;
+              }
               .edit-pen{
                 opacity:0.9;
               }
@@ -765,7 +771,7 @@
         }
         .status-pipeline-container{
           .status-pipeline-wrapper{
-            max-width: calc(100vw - 8px*1);
+            max-width: calc(100vw - 8px*2);
             padding: 4px 8px;
           }
           .pipeline-stage-details-card{
@@ -808,9 +814,12 @@
     }
     .tabs{
 
-      max-width: calc(100vw - 8px*5);
+      max-width: calc(100vw - 8px*2);
       overflow-x: scroll;
       padding-bottom: 6px;
+      padding-left: 8px;
+      justify-content: center;
+      
       //scrollbar width
       scrollbar-width: 2px;
       //srollbar colour

@@ -15,10 +15,6 @@
       ],
       "rewrites": [
         {
-          "source": "/cdn-gallery/**",
-          "function": "serveOptimizedImage"
-        },
-        {
           "source": "/:studioName/smart-gallery/:projectId",
           "function": "serveGallery"
         },
@@ -55,10 +51,6 @@
       "target": "marketing",
       "public": "marketing/dist",
       "rewrites": [
-        {
-          "source": "/cdn-gallery/**",
-          "function": "serveOptimizedImage"
-        },
         {
           "source": "/:studioName/smart-gallery/:projectId",
           "function": "serveGallery"

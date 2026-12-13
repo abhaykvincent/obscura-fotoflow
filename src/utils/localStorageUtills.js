@@ -18,9 +18,8 @@ export const storeLimitContext = (feature, context) => {
     }
   
     // Format the context into a label
-    const { feature, context, timestamp } = limitData;
-    const date = new Date(timestamp).toLocaleString(); // Format the timestamp
-  
+    const { feature } = limitData;
+
     return `Unlimited ${feature} -- Upgrade to Studio.`;
   };
 

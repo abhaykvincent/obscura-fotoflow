@@ -12,6 +12,8 @@ import { selectModal } from './app/slices/modalSlice';
 import { fetchCurrentSubscription, fetchStudio, selectStudio } from './app/slices/studioSlice';
 import { selectIsAuthenticated, selectUser, selectUserStudio, verifyAuth, selectAuthLoading } from './app/slices/authSlice';
 import { fetchProjects, selectProjectsStatus, updateProjectsStatus } from './app/slices/projectsSlice';
+import { getSelectionRequests } from './app/slices/selectionRequestSlice';
+import { getExtensionRequests } from './app/slices/extensionRequestSlice';
 
 // Features
 import Home from './features/Home/Home';
@@ -37,6 +39,7 @@ import SmartGallery from './features/SmartGallery/SmartGallery';
 import SmartGalleryDownloadPIN from './features/SmartGallery/SmartGalleryDownloadPIN';
 import UserProfile from './features/AdminPanel/UserProfile/UserProfile';
 import StudioProfile from './features/AdminPanel/StudioProfile/StudioProfile';
+import MigrationProfile from './features/AdminPanel/migrations/MigrationProfile';
 import DownloadApp from './features/DownloadApp/DownloadApp';
 import Booking from './features/Booking/Booking';
 
@@ -172,6 +175,13 @@ export default function App() {
     }
   }, [dispatch, currentDomain, isAuthenticated, location.pathname, isLoading]);
 
+  useEffect(() => {
+    if (isAuthenticated && currentDomain && currentDomain !== 'guest') {
+      dispatch(getSelectionRequests(currentDomain));
+      dispatch(getExtensionRequests(currentDomain));
+    }
+  }, [dispatch, isAuthenticated, currentDomain]);
+
   useEffect(() =>{
     if (studio?.trialEndDate) {
       const trialDaysLeft = Math.ceil((new Date(studio.trialEndDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
@@ -274,6 +284,7 @@ export default function App() {
                 <Route path="/admin/:page" element={<AdminPanel />} />
                 <Route path="/admin/user/:userId" element={<UserProfile />} />
                 <Route path="/admin/studio/:studioName" element={<StudioProfile />} />
+                <Route path="/admin/migrations/:migrationId" element={<MigrationProfile />} />
                 <Route path="/tools" element={<DeveloperTools />} />
               </Route>
 

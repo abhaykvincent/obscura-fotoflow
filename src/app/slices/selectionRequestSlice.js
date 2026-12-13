@@ -19,9 +19,9 @@ export const getSelectionRequests = createAsyncThunk(
 
 export const acceptSelectionReset = createAsyncThunk(
   'selectionRequest/acceptReset',
-  async ({ domain, projectId }) => {
-    await approveSelectionRequest(domain, projectId);
-    return projectId;
+  async ({ domain, projectId, selectionGalleryId = null }) => {
+    await approveSelectionRequest(domain, projectId, { selectionGalleryId });
+    return { projectId, selectionGalleryId };
   }
 );
 
@@ -59,7 +59,12 @@ const selectionRequestSlice = createSlice({
         state.error = action.error.message;
       })
       .addCase(acceptSelectionReset.fulfilled, (state, action) => {
-        state.requests = state.requests.filter((req) => req.projectId !== action.payload);
+        const { projectId, selectionGalleryId } = action.payload || {};
+        state.requests = state.requests.filter((req) => {
+          if (req.projectId !== projectId) return true;
+          if (selectionGalleryId) return req.selectionGalleryId !== selectionGalleryId;
+          return false;
+        });
       })
       .addCase(declineSelectionReset.fulfilled, (state, action) => {
         state.requests = state.requests.filter((req) => req.projectId !== action.payload);

@@ -1,8 +1,6 @@
 import uploadReducer, {
-    setUploadStatus,
     startUploadSession,
     setFileProcessing,
-    setFileMetadata,
     initFileDerivatives,
     updateDerivativeProgress,
     setDerivativeVerified,

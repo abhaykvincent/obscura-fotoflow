@@ -2,7 +2,6 @@ import { logEvent, setUserProperties } from "firebase/analytics";
 import { analytics } from "../firebase/app";
 
 let colorYellow = '#ffd426';
-let colourYellowLight = '#ffd42622'
 const userAgent = navigator.userAgent;
 /* eslint-disable no-restricted-globals */
 export const isDeveloper =  userAgent.includes('Mozilla/5.0')

@@ -1,5 +1,3 @@
-import { toTitleCase } from './stringUtils';
-
 export const organizePhotos = (photos, collectionId, existingSections = []) => {
     if (!photos || photos.length === 0) return existingSections;
 

@@ -106,7 +106,7 @@ export const useSmartAlbum = (domain, projectId, collectionId, propProject) => {
       }
       return section;
     });
-  }, [smartGalleryData?.sections, collectionId]);
+  }, [smartGalleryData?.sections]);
 
   const isExpired = useMemo(() => {
     if (!project) return false;

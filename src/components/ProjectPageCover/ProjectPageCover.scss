@@ -147,9 +147,9 @@
                         align-items: center;
                         gap: 6px;
                         background: rgba(255, 255, 255, 0.04);
-                        border: 1px solid rgba(255, 255, 255, 0.08);
+                        border: 1px solid rgba(255, 255, 255, 0.2);
                         border-radius: 20px;
-                        padding: 6px 14px;
+                        padding: 2px 8px;
                         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
                         backdrop-filter: blur(8px);
 
@@ -157,9 +157,10 @@
                             margin: 0;
                             font-size: 0.85rem;
                             font-weight: 500;
-                            color: rgba(255, 255, 255, 0.8);
+                            color: rgba(255, 255, 255, 0.9);
                             opacity: 1;
                             text-shadow: none;
+                            white-space: nowrap;
 
                             span {
                                 color: rgba(255, 255, 255, 0.5);

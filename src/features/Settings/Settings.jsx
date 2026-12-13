@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 // Selectors and actions
 import { selectUser, selectUserStudio } from '../../app/slices/authSlice';
 // Components
@@ -49,7 +49,7 @@ function Settings() {
                 studioFacebook: studio?.social?.facebook || '',
             });
         }
-    }, [studio, defaultStudio]);
+    }, [studio, defaultStudio, userData?.email, userData?.phone]);
 
     // Handle form field changes dynamically
     const handleChange = (e) => {
