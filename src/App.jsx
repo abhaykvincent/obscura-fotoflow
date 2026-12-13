@@ -39,6 +39,7 @@ import SmartGallery from './features/SmartGallery/SmartGallery';
 import SmartGalleryDownloadPIN from './features/SmartGallery/SmartGalleryDownloadPIN';
 import UserProfile from './features/AdminPanel/UserProfile/UserProfile';
 import StudioProfile from './features/AdminPanel/StudioProfile/StudioProfile';
+import MigrationProfile from './features/AdminPanel/migrations/MigrationProfile';
 import DownloadApp from './features/DownloadApp/DownloadApp';
 import Booking from './features/Booking/Booking';
 
@@ -283,6 +284,7 @@ export default function App() {
                 <Route path="/admin/:page" element={<AdminPanel />} />
                 <Route path="/admin/user/:userId" element={<UserProfile />} />
                 <Route path="/admin/studio/:studioName" element={<StudioProfile />} />
+                <Route path="/admin/migrations/:migrationId" element={<MigrationProfile />} />
                 <Route path="/tools" element={<DeveloperTools />} />
               </Route>
 
