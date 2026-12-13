@@ -108,23 +108,43 @@
         }
     }
 
+    // Actions + progress note stay pinned to the top of the <main>
+    // scrollport (App.scss main is the scroller, already offset below
+    // the fixed app header) while scrolling the results below; stats
+    // (nested inside) are collapsed by .is-collapsed until the page
+    // is scrolled back to top.
+    .migration-controls {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: $spacing-unit * 2;
+        background-color: $dark-3;
+        padding: $spacing-unit * 1.5 0;
+        margin-bottom: $spacing-unit * 3;
+        border-bottom: 1px solid $dark-1;
+    }
+
     .migration-actions {
         display: flex;
         gap: 12px;
         flex-wrap: wrap;
-        margin-bottom: $spacing-unit * 2;
     }
 
     .migration-progress-note {
         color: $gray2-accessible-light;
-        margin: 0 0 $spacing-unit * 2;
+        margin: 0;
     }
 
     .migration-stats {
         display: flex;
         flex-wrap: wrap;
         gap: 12px;
-        margin-bottom: $spacing-unit * 3;
+
+        &.is-collapsed {
+            display: none;
+        }
 
         .migration-stat {
             display: flex;
