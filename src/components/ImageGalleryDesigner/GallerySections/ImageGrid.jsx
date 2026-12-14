@@ -195,8 +195,26 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
   const images = section.images || [];
   const gridScale = section.gridSettings?.scale || 1;
 
-  // Fetch missing dimensions
+  // Records the natural size of an image once the browser has decoded it.
+  // Used by the view-only gallery so a row can refine its aspect ratio without
+  // eagerly downloading every image up front.
+  const recordImageDimensions = useCallback((url, width, height) => {
+    if (!url || !width || !height) return;
+    setTempDimensions((prev) => {
+      const existing = prev[url];
+      if (existing?.width === width && existing?.height === height) return prev;
+      return { ...prev, [url]: { width, height } };
+    });
+  }, []);
+
+  // Fetch missing dimensions.
+  // The editor needs every aspect ratio to lay out the whole grid, so it probes
+  // them up front. The public (view-only) gallery must NOT do this: probing with
+  // `new Image()` bypasses lazy loading and downloads every thumbnail at once.
+  // It resolves dimensions lazily from the images that actually render instead.
   useEffect(() => {
+    if (isViewOnly) return;
+
     const missing = images.filter(img => 
       (!img.dimensions?.width || !img.dimensions?.height) && 
       !tempDimensions[img.url] && 
@@ -216,7 +234,7 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
       i.onerror = () => pendingRequests.current.delete(img.url);
       i.src = img.url;
     });
-  }, [images, tempDimensions]);
+  }, [images, tempDimensions, isViewOnly]);
 
   // Heal data: update section with discovered dimensions
   useEffect(() => {
@@ -340,6 +358,17 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
                     src={getPhotoThumbnailUrl(image)} 
                     alt={`Gallery item ${imgIndex}`} 
                     loading="lazy"
+                    decoding="async"
+                    onLoad={(e) => {
+                      // Only needed for legacy entries without stored dimensions.
+                      if (!image.dimensions?.width || !image.dimensions?.height) {
+                        recordImageDimensions(
+                          image.url,
+                          e.currentTarget.naturalWidth,
+                          e.currentTarget.naturalHeight
+                        );
+                      }
+                    }}
                     style={{ width: '100%', height: '100%', display: 'block', borderRadius: '4px', objectFit: 'cover' }} 
                   />
                 </div>
