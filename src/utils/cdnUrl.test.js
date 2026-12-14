@@ -182,4 +182,74 @@ describe('cdnUrl - Canonical FotoFlow CDN Generation', () => {
       expect(result).toBe('http://127.0.0.1:9199/v0/b/fotoflow-studio.firebasestorage.app/o/thumb%2Fmonalisa%2Fabigail-%26-amigail-q2qSQ%2Fbirthday-B0VMK%2FIM_00014.webp?alt=media');
     });
   });
+
+  describe('emulator mode (explicit storage emulator config)', () => {
+    const originalEnv = process.env;
+
+    beforeEach(() => {
+      process.env = {
+        ...originalEnv,
+        NODE_ENV: 'development',
+        REACT_APP_EMULATOR_HOST: '127.0.0.1',
+        REACT_APP_EMULATOR_PORT: '9199',
+        REACT_APP_FIREBASE_STORAGE_BUCKET: 'fotoflow-studio.firebasestorage.app',
+      };
+    });
+
+    afterAll(() => {
+      process.env = originalEnv;
+    });
+
+    it('resolves a raw storage path to a local emulator URL instead of CDN', () => {
+      const result = getCdnUrl(SAMPLE_PATH);
+      expect(result).toBe(
+        'http://127.0.0.1:9199/v0/b/fotoflow-studio.firebasestorage.app/o/web%2Fmonalisa%2Fchris-antony-B4o7m%2Fbaptism-ovNjH%2FIM_00005.jpg?alt=media'
+      );
+      expect(result).not.toContain('cdn.fotoflow.co');
+    });
+
+    it('resolves thumbnail quality to a local emulator WebP URL', () => {
+      const result = getCdnUrl(SAMPLE_PATH, 'thumb');
+      expect(result).toBe(
+        'http://127.0.0.1:9199/v0/b/fotoflow-studio.firebasestorage.app/o/thumb%2Fmonalisa%2Fchris-antony-B4o7m%2Fbaptism-ovNjH%2FIM_00005.webp?alt=media'
+      );
+      expect(result).not.toContain('cdn.fotoflow.co');
+    });
+
+    it('resolves cover paths to a local emulator URL', () => {
+      const result = getCdnUrl('covers/monalisa/project-123/cover.jpg', 'covers');
+      expect(result).toBe(
+        'http://127.0.0.1:9199/v0/b/fotoflow-studio.firebasestorage.app/o/covers%2Fmonalisa%2Fproject-123%2Fcover.jpg?alt=media'
+      );
+      expect(result).not.toContain('cdn.fotoflow.co');
+    });
+
+    it('converts Firebase Storage URLs to local emulator URLs (no CDN)', () => {
+      const result = getCdnUrl(SAMPLE_FIREBASE_URL);
+      expect(result).toContain('http://127.0.0.1:9199/v0/b/');
+      expect(result).toContain('/o/web%2F');
+      expect(result).not.toContain('cdn.fotoflow.co');
+    });
+
+    it('preserves and transforms existing emulator URLs', () => {
+      const result = getCdnUrl(SAMPLE_EMULATOR_URL, 'thumb');
+      expect(result).toBe(
+        'http://127.0.0.1:9199/v0/b/fotoflow-studio.firebasestorage.app/o/thumb%2Fmonalisa%2Fabigail-%26-amigail-q2qSQ%2Fbirthday-B0VMK%2FIM_00014.webp?alt=media'
+      );
+    });
+
+    it('keeps non-storage external URLs unchanged', () => {
+      const iconUrl = 'https://img.icons8.com/?size=100&id=UVEiJZnIRQiE&format=png';
+      expect(getCdnUrl(iconUrl)).toBe(iconUrl);
+      const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA';
+      expect(getCdnUrl(dataUrl)).toBe(dataUrl);
+    });
+
+    it('keeps production CDN behavior when emulator config is not active', () => {
+      process.env = { ...originalEnv, NODE_ENV: 'development' };
+      delete process.env.REACT_APP_EMULATOR_HOST;
+      delete process.env.REACT_APP_EMULATOR_PORT;
+      expect(getCdnUrl(SAMPLE_PATH)).toBe(`${CDN_DOMAIN}/${SAMPLE_PATH}`);
+    });
+  });
 });
