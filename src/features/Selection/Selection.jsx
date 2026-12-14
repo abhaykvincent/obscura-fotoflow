@@ -21,7 +21,9 @@ import SelectionCategoryTabs from './components/SelectionCategoryTabs';
 import SelectionLimitNotice from './components/SelectionLimitNotice';
 import SelectionReview from './components/SelectionReview';
 import SelectionSubmitConfirm from './components/SelectionSubmitConfirm';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchGalleryStudio, selectGalleryStudio } from '../../app/slices/studioSlice';
+import { openReselectionWhatsApp } from '../../utils/whatsappUtils';
 import { toTitleCase } from '../../utils/stringUtils';
 import { isPinValid } from '../../utils/pinUtils';
 import { showAlert } from '../../app/slices/alertSlice';
@@ -107,6 +109,10 @@ export default function Selection() {
   const { studioName, projectId, collectionId, selectionGalleryId } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  // Photographer's studio (loaded for its saved phone number, used for the
+  // reselection WhatsApp handoff). Guarded by domain below so a stale studio
+  // from a previously viewed gallery is never messaged.
+  const galleryStudio = useSelector(selectGalleryStudio);
 
   // The gallery route uses :selectionGalleryId; legacy route may carry a
   // gallery id in :collectionId position (old links stay working).
@@ -159,6 +165,13 @@ export default function Selection() {
     animationData,
     rendererSettings: { preserveAspectRatio: 'xMidYMid slice' }
   }), []);
+
+  // --- Fetch the photographer's studio once (for the saved contact number) ---
+  useEffect(() => {
+    if (studioName) {
+      dispatch(fetchGalleryStudio({ currentDomain: studioName }));
+    }
+  }, [studioName, dispatch]);
 
   // --- Fetch selection galleries list once per project ---
   useEffect(() => {
@@ -884,6 +897,26 @@ export default function Selection() {
                   selectionGalleryId: effectiveGalleryId,
                   galleryName: viewGallery?.name || '',
                 }));
+                // Open WhatsApp to the photographer's saved number with the
+                // reselection request pre-filled. Done synchronously in the
+                // click handler so popup blockers don't swallow the tab; when
+                // the studio has no saved number it falls back to a
+                // number-less wa.me link and WhatsApp lets the client pick
+                // the contact. `[WhatsAppDebug]` logs trace which path ran.
+                console.log('[WhatsAppDebug] reselection requested:', {
+                  studioName,
+                  projectName: project.name,
+                  galleryName: viewGallery?.name || '',
+                  galleryStudioLoaded: Boolean(galleryStudio),
+                  galleryStudioDomain: galleryStudio?.domain || null,
+                  domainMatches: galleryStudio?.domain === studioName,
+                  savedPhone: galleryStudio?.studioPhone || galleryStudio?.phone || '',
+                });
+                openReselectionWhatsApp({
+                  studio: galleryStudio?.domain === studioName ? galleryStudio : null,
+                  projectName: project.name,
+                  galleryName: viewGallery?.name || '',
+                });
                 dispatch(showAlert({ type: 'success', message: 'Request sent to photographer!' }));
               }}
             >

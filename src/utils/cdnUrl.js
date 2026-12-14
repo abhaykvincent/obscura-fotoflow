@@ -7,6 +7,12 @@
  * FotoFlow Frontend -> cdn.fotoflow.co -> Cloudflare Worker -> R2 Shield -> Firebase/GCS Backfill
  */
 
+import {
+  isStorageEmulatorConfigured,
+  buildEmulatorStorageUrl,
+  getDefaultStorageBucket,
+} from './storageEmulator';
+
 export const DEFAULT_CDN_BASE_URL = 'https://cdn.fotoflow.co';
 export const QUALITY_PREFIXES = ['web', 'thumb', 'original', 'covers'];
 
@@ -258,6 +264,36 @@ function transformEmulatorUrl(url, targetQuality) {
   return url;
 }
 
+function getBucketFromStorageUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const match = url.match(/\/v0\/b\/([^/]+)\/o\//);
+  if (match) return decodeURIComponent(match[1]);
+  const gcs = url.match(/storage\.googleapis\.com\/([^/]+)\//);
+  if (gcs) return decodeURIComponent(gcs[1]);
+  return null;
+}
+
+/**
+ * Resolves a storage path/URL to a local Firebase Storage Emulator download URL.
+ * Preserves quality transformations so thumbnails/covers work locally.
+ */
+function buildLocalEmulatorUrl(storagePathOrUrl, targetQuality) {
+  const bucket = getBucketFromStorageUrl(storagePathOrUrl) || getDefaultStorageBucket();
+  const objectPath = extractStoragePath(storagePathOrUrl);
+  if (!objectPath) return storagePathOrUrl;
+
+  let finalPath = objectPath;
+  if (targetQuality) {
+    if (targetQuality === 'covers') {
+      finalPath = objectPath;
+    } else {
+      finalPath = swapQualityPrefix(objectPath, targetQuality);
+    }
+  }
+
+  return buildEmulatorStorageUrl(finalPath, bucket);
+}
+
 /**
  * Canonical CDN URL Generator.
  *
@@ -284,6 +320,12 @@ export function getCdnUrl(storagePathOrUrl, quality) {
     return targetQuality
       ? transformEmulatorUrl(storagePathOrUrl, targetQuality)
       : storagePathOrUrl;
+  }
+
+  // When the Storage Emulator is explicitly configured, never produce CDN URLs.
+  // Resolve storage paths/URLs through the local emulator endpoint instead.
+  if (isStorageEmulatorConfigured()) {
+    return buildLocalEmulatorUrl(storagePathOrUrl, targetQuality);
   }
 
   const cdnBase = getCdnBaseUrl();

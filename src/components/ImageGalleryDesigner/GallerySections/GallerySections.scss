@@ -1,4 +1,6 @@
-.gallery-sections {
+// Scoped to the Designer root: the public SmartAlbum page also renders a
+// `.gallery-sections` wrapper and must not inherit these editing affordances.
+.image-gallery-designer .gallery-sections {
   margin-top: 20px;
   position: relative;
   padding: 0 8px*5;

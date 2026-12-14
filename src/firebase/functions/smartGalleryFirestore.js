@@ -29,24 +29,28 @@ const convertTimestampsToMillis = (obj) => {
  * Legacy entries contain full photo objects; new entries contain photoId references.
  * Returns a normalized entry with both photoId and a display snapshot.
  */
-const normalizeGalleryImage = (image) => {
+export const normalizeGalleryImage = (image) => {
     if (!image) return null;
-    // Already a canonical photo reference (new model)
-    if (image.photoId || image.id || image.fileId) {
-        return {
-            photoId: image.photoId || image.id || image.fileId,
-            name: image.name || '',
-            url: image.url || '',
-            thumbUrl: image.thumbUrl || '',
-        };
-    }
-    // Legacy full photo object — keep for compat; the url is used as identity
-    return {
-        photoId: image.url || image.name || '',
+
+    // Canonical photo reference (new model) or legacy full photo object.
+    // In both cases the url is kept as the stable identity for compatibility.
+    const normalized = {
+        photoId: image.photoId || image.id || image.fileId || image.url || image.name || '',
         name: image.name || '',
         url: image.url || '',
         thumbUrl: image.thumbUrl || '',
     };
+
+    // Preserve stored dimensions so the public gallery can lay out rows without
+    // probing (and therefore downloading) every thumbnail just to measure it.
+    if (image.dimensions?.width && image.dimensions?.height) {
+        normalized.dimensions = {
+            width: image.dimensions.width,
+            height: image.dimensions.height,
+        };
+    }
+
+    return normalized;
 };
 
 export const fetchSmartGalleryFromFirestore = async (domain, projectId, collectionId) => {

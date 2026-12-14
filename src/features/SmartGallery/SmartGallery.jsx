@@ -86,9 +86,6 @@ export default function SmartGallery() {
             )}
           </div>
         </div>
-        <div className="powered-by">
-          Powered by <a href="https://fotoflow.pro" target="_blank" rel="noopener noreferrer">FotoFlow Pro</a>
-        </div>
       </footer>
     );
   };
@@ -415,6 +412,14 @@ export default function SmartGallery() {
                   </Link>
                 )}
               </div>
+
+              {project?.collections?.some(c => c.selectionGallery === true) && (
+                <div className="action-buttons-container">
+                  <Link to={`/${studioName}/selection/${project.id}/pin`} className="button secondary icon selected">
+                    Select Photos
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
