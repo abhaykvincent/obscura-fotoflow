@@ -415,6 +415,14 @@ export default function SmartGallery() {
                   </Link>
                 )}
               </div>
+
+              {project?.collections?.some(c => c.selectionGallery === true) && (
+                <div className="action-buttons-container">
+                  <Link to={`/${studioName}/selection/${project.id}/pin`} className="button secondary icon selected">
+                    Select Photos
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
