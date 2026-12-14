@@ -23,65 +23,83 @@
     }
   }
 
-    .image-grid-display {
+  .upload-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px; // Space between elements
+    opacity: 0.5;
+  }
+
+  .upload-icon {
+    width: 60px; // Adjust size as needed
+    height: 60px;
+    color: #888; // Match existing text color
+  }
+
+  .upload-main-text {
+    font-size: 1.4em; // Slightly larger for main text
+    font-weight: bold;
+    margin: 0;
+  }
+
+  .upload-sub-text {
+    font-size: 1em;
+    color: #aaa; // Lighter color for sub text
+    margin: 0;
+  }
+
+  .image-grid-display {
     .image-grid-row {
       display: flex;
       justify-content: center;
       gap: 10px;
       margin-bottom: 10px;
       user-select: none;
-      
+
       .image-grid-item {
-        transition: transform 0.2s ease;
-        img{
+        // Photos must be visible on their first paint. An entrance animation
+        // that starts at `opacity: 0` (the old `gallery-photo-reveal` loop)
+        // replays every time a row or item remounts — lazy rows, layout
+        // regrouping, sorting — which reads as flicker while scrolling.
+        position: relative;
+        overflow: hidden;
+        border-radius: 4px;
+        background-color: rgba(0, 0, 0, 0.06);
 
-            transform: scale(1.2);
-            opacity: 0;
-          border: 1px solid #007bff00;
-        }
-        &:hover{
-          img{
-
-            border: 1px solid #66b346;
-          }
-        }
-      }
-
-      // loop for nth child animation delay increments
-      @for $i from 1 through 32 {
-        div:nth-child(#{$i}) img{
-          $delay: 0.2s + 0.1s * ($i - 1);
-          animation: gallery-photo-reveal 0.2s ease-out $delay;
-          animation-fill-mode: forwards;
+        img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          border-radius: 4px;
+          // Transparent by default so the hover colour below does not change
+          // the layout box (box-sizing is border-box globally).
+          border: 1px solid transparent;
+          // Keeps decoded bitmaps stable while the row is composited during
+          // momentum scrolling.
+          backface-visibility: hidden;
         }
       }
     }
   }
 }
 
-.upload-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px; // Space between elements
-  opacity: 0.5;
-}
+// Editor-only affordances. Scoped to the Designer root so the public gallery
+// never inherits the drag cursor or the green hover border.
+.image-gallery-designer {
+  .image-grid-section {
+    .image-grid-item {
+      cursor: grab;
 
-.upload-icon {
-  width: 60px; // Adjust size as needed
-  height: 60px;
-  color: #888; // Match existing text color
-}
+      img {
+        transition: border-color 0.15s ease;
+      }
 
-.upload-main-text {
-  font-size: 1.4em; // Slightly larger for main text
-  font-weight: bold;
-  margin: 0;
-}
-
-.upload-sub-text {
-  font-size: 1em;
-  color: #aaa; // Lighter color for sub text
-  margin: 0;
+      &:hover img {
+        border-color: #66b346;
+      }
+    }
+  }
 }

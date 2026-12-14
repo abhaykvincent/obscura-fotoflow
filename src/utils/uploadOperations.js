@@ -3,10 +3,16 @@ import {
     ref,
     uploadBytes,
     getStorage,
+    getDownloadURL,
     connectStorageEmulator,
 } from "firebase/storage";
 import { getCdnUrl } from "./cdnUrl";
 import { db, storage as defaultStorage, app } from '../firebase/app';
+import {
+    isStorageEmulatorConfigured,
+    getStorageEmulatorHost,
+    getStorageEmulatorPort,
+} from './storageEmulator';
 import { delay } from "./generalUtils";
 import { showAlert } from "../app/slices/alertSlice";
 import {
@@ -79,12 +85,8 @@ export const getStorageForDomain = async (domain, bucketUrl) => {
     if (finalBucketUrl) {
         const newStorage = getStorage(app, finalBucketUrl);
 
-        if (process.env.NODE_ENV === 'development') {
-            const EMULATOR_HOST = window.location.hostname || 'localhost';
-            const EMULATOR_PORT = parseInt(process.env.REACT_APP_EMULATOR_PORT, 10);
-            if (EMULATOR_PORT) {
-                connectStorageEmulator(newStorage, EMULATOR_HOST, EMULATOR_PORT);
-            }
+        if (isStorageEmulatorConfigured()) {
+            connectStorageEmulator(newStorage, getStorageEmulatorHost(), getStorageEmulatorPort());
         }
 
         storageInstances[domain] = newStorage;
@@ -154,6 +156,18 @@ export const getImageDimensions = (file) => {
 };
 
 /**
+ * Resolves a URL for an uploaded storage object.
+ * - Emulator mode: resolves through the active Firebase Storage instance so images stay local.
+ * - Production: returns the canonical CDN URL.
+ */
+export const resolveUploadedFileUrl = async (storage, storagePath) => {
+    if (isStorageEmulatorConfigured()) {
+        return getDownloadURL(ref(storage, storagePath));
+    }
+    return getCdnUrl(storagePath);
+};
+
+/**
  * Derivative Upload Worker (FF-UPLOAD-05, FF-UPLOAD-14, FF-UPLOAD-15)
  * 
  * Uploads a single derivative (web or thumb), updates only its derivative facts in Redux,
@@ -215,10 +229,11 @@ export const uploadDerivativeWorker = async ({
                 },
                 async () => {
                     try {
-                        // Verification Phase (FF-UPLOAD-15) with canonical CDN URL
-                        const url = getCdnUrl(storagePath);
+                        // Verification Phase (FF-UPLOAD-15)
+                        // Emulator mode resolves through the active Storage instance; production uses CDN.
+                        const url = await resolveUploadedFileUrl(storage, storagePath);
                         if (!url) {
-                            throw new Error(`Verification failed: CDN URL empty for ${derivativeType}`);
+                            throw new Error(`Verification failed: URL empty for ${derivativeType}`);
                         }
 
                         dispatch(setDerivativeVerified({
@@ -668,7 +683,7 @@ export const uploadCover = async (file, project) => {
     };
 
     await uploadBytes(storageRef, file, uploadMetadata);
-    const newCoverUrl = getCdnUrl(storagePath);
+    const newCoverUrl = await resolveUploadedFileUrl(storage, storagePath);
 
     const projectDocRef = doc(db, "studios", project.domain, "projects", project.id);
     await updateDoc(projectDocRef, { projectCover: newCoverUrl });
@@ -690,7 +705,7 @@ export const uploadStudioLogo = async (file, studioDomain) => {
     };
 
     await uploadBytes(storageRef, file, uploadMetadata);
-    const newLogoUrl = getCdnUrl(storagePath);
+    const newLogoUrl = await resolveUploadedFileUrl(storage, storagePath);
 
     const studioDocRef = doc(db, "studios", studioDomain);
     await updateDoc(studioDocRef, { studioLogo: newLogoUrl });

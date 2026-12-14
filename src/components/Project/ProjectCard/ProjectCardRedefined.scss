@@ -167,20 +167,21 @@
             }
 
             .lr-badge {
-                font-size: 0.7rem;
-                font-weight: 700;
-                background: #001b30;
-                color: #2fa3f7;
-                border: 1px solid #2fa3f7;
-                padding: 1px 4px;
-                border-radius: 3px;
-                opacity: 0.3;
-                filter: grayscale(1);
+                // Checkmark like .selection-icon / .active (ShareGallery.scss)
+                width: 8px*2;
+                height: 8px*2;
+                flex-shrink: 0;
+                border-radius: 50%;
+                background: #6590bb42 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="rgba(255, 255, 255, 0.3)"><path d="M1 7 L5 11 L13 1" stroke-width="3" stroke="gray" fill="transparent"/></svg>');
+                background-size: 50%;
+                background-repeat: no-repeat;
+                background-position: center;
 
                 &.active {
-                    opacity: 1;
-                    filter: none;
-                    box-shadow: 0 0 8px rgba(47, 163, 247, 0.4);
+                    background: #0C84FF url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="rgba(255, 255, 255, 0)"><path d="M1 7 L5 11 L13 1" stroke-width="3" stroke="white" fill="transparent"/></svg>');
+                    background-size: 50%;
+                    background-repeat: no-repeat;
+                    background-position: center;
                 }
             }
         }

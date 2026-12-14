@@ -56,6 +56,7 @@ import CommingSoon from './components/CommingSoon/CommingSoon';
 import NotFound from './components/NotFound/NotFound';
 import SupportIcon from './components/Modal/SupportIcon/FlowPilot';
 import StudioAccessGate from './components/AccessGate/StudioAccessGate';
+import MadeWithFotoFlow from './components/MadeWithFotoFlow/MadeWithFotoFlow';
 
 // Modal Components
 import TrialStatusModal from './components/Modal/TrialEnds/TrialEnds';
@@ -66,7 +67,7 @@ import { useShortcutsConfig } from './hooks/shortcutsConfig';
 
 // Utils
 import { setUserType } from './analytics/utils';
-import { isPublicPage, isLightModePage } from './utils/publicPages';
+import { isPublicPage, isLightModePage, isMadeWithFotoFlowPage } from './utils/publicPages';
 import { getCurrentSubscription } from './firebase/functions/subscription';
 import { welcomeConsole } from './utils/welcomeConsole';
 import { hideLoading, showLoading } from './app/slices/loadingSlice';
@@ -297,8 +298,10 @@ export default function App() {
             <div className='copyright-symbol'>©</div>  
             <a href="https://www.masanory.com" target="_blank" rel="noopener noreferrer"><span>Fotoflow</span> {new Date().getFullYear()}</a>
           </div>}
+          {/* Fixed "Made with FotoFlow" badge on client-facing galleries */}
+          {isMadeWithFotoFlowPage(location.pathname) && <MadeWithFotoFlow />}
           </HotKeys>
-          
+
     </div>
     
   );

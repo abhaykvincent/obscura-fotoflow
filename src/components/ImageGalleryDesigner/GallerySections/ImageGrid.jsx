@@ -10,7 +10,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { getOriginalUrl, getPhotoThumbnailUrl } from '../../../utils/urlUtils';
+import { getPhotoThumbnailUrl } from '../../../utils/urlUtils';
 
 const TARGET_ROW_HEIGHT = 200;
 const GAP = 10;
@@ -88,6 +88,27 @@ const computeLayout = (images, containerWidth, targetRowHeight, gap, isMobile, t
   return rows;
 };
 
+// Compares two computed layouts so tiny, sub-pixel width changes from a
+// ResizeObserver do not replace the layout (and re-render every row) needlessly.
+const layoutsMatch = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+
+  return a.every((row, rowIndex) => {
+    const otherRow = b[rowIndex];
+    if (!otherRow || row.length !== otherRow.length) return false;
+
+    return row.every((image, imgIndex) => {
+      const other = otherRow[imgIndex];
+      return (
+        image.url === other.url &&
+        Math.abs(image.width - other.width) < 0.5 &&
+        Math.abs(image.height - other.height) < 0.5
+      );
+    });
+  });
+};
+
 const SortableImage = ({ image, sectionId, alt, style: propsStyle }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: image.url,
@@ -97,15 +118,12 @@ const SortableImage = ({ image, sectionId, alt, style: propsStyle }) => {
       fromSection: sectionId,
     },
   });
-  console.log(image)
   const style = {
     transform: transform ? CSS.Translate.toString({ ...transform, x: 0 }) : undefined,
-    transition: [
-      transition,
-      'width 0.3s cubic-bezier(0.25, 1, 0.5, 1)',
-      'height 0.3s cubic-bezier(0.25, 1, 0.5, 1)',
-      'opacity 0.2s ease'
-    ].filter(Boolean).join(', '),
+    // dnd-kit owns movement transitions. Animating width/height here made every
+    // layout recompute (row regrouping, dimension probing) visibly resize and
+    // shift photos, which read as flicker while scrolling.
+    transition: [transition, 'opacity 0.2s ease'].filter(Boolean).join(', '),
     opacity: isDragging ? 0 : 1,
     ...propsStyle,
   };
@@ -119,45 +137,56 @@ const SortableImage = ({ image, sectionId, alt, style: propsStyle }) => {
       onMouseDown={(e) => e.stopPropagation()}
     >
       <img 
-        src={getPhotoThumbnailUrl(image)} // Use thumbnailsimage.url} 
+        src={getPhotoThumbnailUrl(image)}
         alt={alt} 
         loading="lazy"
+        decoding="async"
+        draggable={false}
         style={{ width: '100%', height: '100%', display: 'block', borderRadius: '4px', objectFit: 'cover' }} 
       />
     </div>
   );
 };
 
-const LazyRow = ({ children, height }) => {
-  const [isVisible, setIsVisible] = useState(false);
+// Mounts a row the first time it approaches the viewport, then keeps it
+// mounted. Unmounting off-screen rows recreated every <img> on the way back,
+// re-running lazy loading and the entrance animation — the visible photo
+// flicker when a gallery is scrolled up and down.
+export const LazyRow = ({ children, height }) => {
+  const [isMounted, setIsMounted] = useState(false);
   const rowRef = useRef(null);
 
   useEffect(() => {
+    if (isMounted) return undefined;
+
+    const node = rowRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setIsMounted(true);
+      return undefined;
+    }
+
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-        } else {
-          setIsVisible(false);
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsMounted(true);
+          observer.disconnect();
         }
       },
       { rootMargin: '400px' } // Buffer for smoother scrolling
     );
 
-    if (rowRef.current) {
-      observer.observe(rowRef.current);
-    }
-
-    return () => {
-      if (rowRef.current) {
-        observer.unobserve(rowRef.current);
-      }
-    };
-  }, []);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isMounted]);
 
   return (
-    <div ref={rowRef} className="image-grid-row" style={{ minHeight: isVisible ? 'auto' : `${height}px` }}>
-      {isVisible ? children : null}
+    <div
+      ref={rowRef}
+      className="image-grid-row"
+      data-testid="image-grid-row"
+      style={{ minHeight: `${height}px` }}
+    >
+      {isMounted ? children : null}
     </div>
   );
 };
@@ -195,8 +224,26 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
   const images = section.images || [];
   const gridScale = section.gridSettings?.scale || 1;
 
-  // Fetch missing dimensions
+  // Records the natural size of an image once the browser has decoded it.
+  // Used by the view-only gallery so a row can refine its aspect ratio without
+  // eagerly downloading every image up front.
+  const recordImageDimensions = useCallback((url, width, height) => {
+    if (!url || !width || !height) return;
+    setTempDimensions((prev) => {
+      const existing = prev[url];
+      if (existing?.width === width && existing?.height === height) return prev;
+      return { ...prev, [url]: { width, height } };
+    });
+  }, []);
+
+  // Fetch missing dimensions.
+  // The editor needs every aspect ratio to lay out the whole grid, so it probes
+  // them up front. The public (view-only) gallery must NOT do this: probing with
+  // `new Image()` bypasses lazy loading and downloads every thumbnail at once.
+  // It resolves dimensions lazily from the images that actually render instead.
   useEffect(() => {
+    if (isViewOnly) return;
+
     const missing = images.filter(img => 
       (!img.dimensions?.width || !img.dimensions?.height) && 
       !tempDimensions[img.url] && 
@@ -216,7 +263,7 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
       i.onerror = () => pendingRequests.current.delete(img.url);
       i.src = img.url;
     });
-  }, [images, tempDimensions]);
+  }, [images, tempDimensions, isViewOnly]);
 
   // Heal data: update section with discovered dimensions
   useEffect(() => {
@@ -240,9 +287,12 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
   // Handle Resize
   useLayoutEffect(() => {
     const observer = new ResizeObserver(entries => {
-      for (let entry of entries) {
-        setContainerWidth(entry.contentRect.width);
-      }
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      const nextWidth = entry.contentRect.width;
+      // Ignore sub-pixel noise (scrollbars, sticky headers) so the grid is not
+      // recomputed — and rows rebuilt — on every scroll tick.
+      setContainerWidth((prev) => (Math.abs(prev - nextWidth) < 1 ? prev : nextWidth));
     });
 
     if (containerRef.current) observer.observe(containerRef.current);
@@ -251,12 +301,15 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
 
   // Compute Layout
   useLayoutEffect(() => {
-    if (images.length && containerWidth) {
-      const targetHeight = TARGET_ROW_HEIGHT * gridScale;
-      const isMobile = containerWidth < MOBILE_BREAKPOINT;
-      const computedLayout = computeLayout(images, containerWidth, targetHeight, GAP, isMobile, tempDimensions);
-      setLayout(computedLayout);
+    if (!images.length || !containerWidth) {
+      setLayout((prev) => (prev.length === 0 ? prev : []));
+      return;
     }
+
+    const targetHeight = TARGET_ROW_HEIGHT * gridScale;
+    const isMobile = containerWidth < MOBILE_BREAKPOINT;
+    const computedLayout = computeLayout(images, containerWidth, targetHeight, GAP, isMobile, tempDimensions);
+    setLayout((prev) => (layoutsMatch(prev, computedLayout) ? prev : computedLayout));
   }, [images, containerWidth, tempDimensions, gridScale]);
 
   const onDrop = useCallback((acceptedFiles) => {
@@ -340,6 +393,18 @@ const ImageGrid = ({ id, collectionId, collectionName, section, onSectionUpdate,
                     src={getPhotoThumbnailUrl(image)} 
                     alt={`Gallery item ${imgIndex}`} 
                     loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    onLoad={(e) => {
+                      // Only needed for legacy entries without stored dimensions.
+                      if (!image.dimensions?.width || !image.dimensions?.height) {
+                        recordImageDimensions(
+                          image.url,
+                          e.currentTarget.naturalWidth,
+                          e.currentTarget.naturalHeight
+                        );
+                      }
+                    }}
                     style={{ width: '100%', height: '100%', display: 'block', borderRadius: '4px', objectFit: 'cover' }} 
                   />
                 </div>
