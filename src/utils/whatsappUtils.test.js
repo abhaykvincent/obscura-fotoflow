@@ -54,9 +54,14 @@ describe('buildReselectionWhatsAppUrl', () => {
     expect(message).toContain('Highlights');
   });
 
-  it('returns null when the photographer has no saved number', () => {
-    expect(buildReselectionWhatsAppUrl({ studio: {}, projectName: 'X' })).toBeNull();
-    expect(buildReselectionWhatsAppUrl({})).toBeNull();
+  it('falls back to a number-less wa.me link when no number is saved, so WhatsApp lets the client pick the contact', () => {
+    const fromEmptyStudio = buildReselectionWhatsAppUrl({ studio: {}, projectName: 'X' });
+    const fromNoArgs = buildReselectionWhatsAppUrl({});
+    const fromUnusable = buildReselectionWhatsAppUrl({ studio: { studioPhone: '123' }, projectName: 'X' });
+    for (const url of [fromEmptyStudio, fromNoArgs, fromUnusable]) {
+      expect(url.startsWith('https://wa.me/?text=')).toBe(true);
+      expect(decodeURIComponent(url.split('?text=')[1])).toContain('request reselection');
+    }
   });
 });
 
@@ -71,10 +76,10 @@ describe('openReselectionWhatsApp', () => {
     expect(url.startsWith('https://wa.me/919876543210?text=')).toBe(true);
   });
 
-  it('does not open anything without a saved number', () => {
+  it('opens the contact-picker fallback without a saved number', () => {
     const opened = [];
     const url = openReselectionWhatsApp({ studio: {}, projectName: 'X' }, (u) => opened.push(u));
-    expect(url).toBeNull();
-    expect(opened).toEqual([]);
+    expect(url.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(opened).toEqual([url]);
   });
 });

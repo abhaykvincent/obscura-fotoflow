@@ -899,8 +899,19 @@ export default function Selection() {
                 }));
                 // Open WhatsApp to the photographer's saved number with the
                 // reselection request pre-filled. Done synchronously in the
-                // click handler so popup blockers don't swallow the tab; a
-                // no-op when the studio has no saved number.
+                // click handler so popup blockers don't swallow the tab; when
+                // the studio has no saved number it falls back to a
+                // number-less wa.me link and WhatsApp lets the client pick
+                // the contact. `[WhatsAppDebug]` logs trace which path ran.
+                console.log('[WhatsAppDebug] reselection requested:', {
+                  studioName,
+                  projectName: project.name,
+                  galleryName: viewGallery?.name || '',
+                  galleryStudioLoaded: Boolean(galleryStudio),
+                  galleryStudioDomain: galleryStudio?.domain || null,
+                  domainMatches: galleryStudio?.domain === studioName,
+                  savedPhone: galleryStudio?.studioPhone || galleryStudio?.phone || '',
+                });
                 openReselectionWhatsApp({
                   studio: galleryStudio?.domain === studioName ? galleryStudio : null,
                   projectName: project.name,
