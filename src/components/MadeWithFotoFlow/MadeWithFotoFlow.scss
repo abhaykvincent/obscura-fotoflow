@@ -1,0 +1,82 @@
+.made-with-fotoflow {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  // Above gallery photos/controls, below modals and lightboxes (z-index 1000).
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px 7px 9px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px*2;
+  corner-shape: squircle;
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 4px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1;
+  text-decoration: none;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+  &:hover,
+  &:focus-visible {
+    background: rgba(247, 248, 246, 0.526);
+    box-shadow: 0 8px 12px rgba(0, 0, 0, 0.24);
+    transform: translateY(-2px);
+    color: #fff;
+    text-decoration: none;
+    .made-with-fotoflow__text {
+    white-space: nowrap;
+    color: #444444;
+
+    strong {
+    color: #161616;
+      font-weight: 700;
+    }
+  }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #66b346;
+    outline-offset: 2px;
+  }
+
+  .made-with-fotoflow__logo {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  .made-with-fotoflow__text {
+    white-space: nowrap;
+    color: #686868;
+
+    strong {
+    color: #313131;
+      font-weight: 700;
+    }
+  }
+}
+
+@media only screen and (max-width: 520px) {
+  .made-with-fotoflow {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 11px 6px 8px;
+    font-size: 0.75rem;
+
+    .made-with-fotoflow__logo {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+@media print {
+  .made-with-fotoflow {
+    display: none;
+  }
+}

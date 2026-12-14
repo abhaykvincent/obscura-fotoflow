@@ -86,9 +86,6 @@ export default function SmartGallery() {
             )}
           </div>
         </div>
-        <div className="powered-by">
-          Powered by <a href="https://fotoflow.pro" target="_blank" rel="noopener noreferrer">FotoFlow Pro</a>
-        </div>
       </footer>
     );
   };
