@@ -65,8 +65,8 @@ function ProjectCard({project,type}) {
                         )}
                         {project?.budgets?.amount &&<p className=" project-budget tag"> ₹ {project?.budgets?.amount}</p>}
                         </div>
-                       {/*  open in Lightroom  */}
-                       <div className={`button lr mini ${project.status==="selected"?'':'disabled'}`}>Lr</div>
+                       {/*  selected for Lightroom — checkmark, cf. .selection-icon.active in ShareGallery  */}
+                       <div className={`button lr mini ${project.status==="selected"?'':'disabled'}`} title="Selected" aria-label="Selected" />
                     </div>
                 </div>
                 <div className="right">

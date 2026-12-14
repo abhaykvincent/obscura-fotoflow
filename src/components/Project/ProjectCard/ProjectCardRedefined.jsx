@@ -73,7 +73,7 @@ function ProjectCardRedefined({ project, type }) {
                         )}
                         {project?.budgets?.amount && <span className="budget-tag">₹{project.budgets.amount}</span>}
                     </div>
-                    <div className={`lr-badge ${project.status === "selected" ? 'active' : ''}`}>Lr</div>
+                    <div className={`lr-badge ${project.status === "selected" ? 'active' : ''}`} title="Selected" aria-label="Selected" />
                 </div>
             </div>
         </Link>
