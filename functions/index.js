@@ -181,6 +181,55 @@ function buildDestinationUrl({ studioName, projectId, collectionId, queryString 
 }
 
 /**
+ * Resolves a gallery cover when no explicit project/collection cover exists.
+ * Supports legacy uploadedFiles[] and project-owned photos via photoIds[].
+ */
+async function resolveFallbackGalleryCover(db, studioName, projectId, project, collectionId) {
+  const collectionIds = [
+    collectionId,
+    project.collections?.[0]?.id,
+  ].filter((id, index, ids) => id && ids.indexOf(id) === index);
+
+  for (const id of collectionIds) {
+    const embeddedCollection = (project.collections || []).find((item) => item.id === id);
+    const collectionRef = db
+      .collection('studios').doc(studioName)
+      .collection('projects').doc(projectId)
+      .collection('collections').doc(id);
+    const collectionDoc = await collectionRef.get();
+    const collectionData = collectionDoc.exists ? collectionDoc.data() : {};
+    const cover = collectionData.projectCover ||
+      collectionData.coverPhoto ||
+      collectionData.galleryCover ||
+      embeddedCollection?.projectCover ||
+      embeddedCollection?.coverPhoto ||
+      embeddedCollection?.galleryCover;
+
+    if (cover) return cover;
+
+    const legacyPhotoUrl = collectionData.uploadedFiles?.[0]?.url ||
+      embeddedCollection?.uploadedFiles?.[0]?.url;
+    if (legacyPhotoUrl) return legacyPhotoUrl;
+
+    const firstPhotoId = collectionData.photoIds?.[0] ||
+      embeddedCollection?.photoIds?.[0];
+    if (firstPhotoId) {
+      const photoDoc = await db
+        .collection('studios').doc(studioName)
+        .collection('projects').doc(projectId)
+        .collection('photos').doc(firstPhotoId).get();
+      if (photoDoc.exists) {
+        const photo = photoDoc.data();
+        const photoUrl = photo.urls?.web || photo.url || photo.storage?.webPath;
+        if (photoUrl) return photoUrl;
+      }
+    }
+  }
+
+  return '';
+}
+
+/**
  * Retrieves gallery metadata from Firestore.
  * Also resolves studio operational status (domain → studio → studio.status)
  * so suspended/inactive studios can be denied at the serving layer.
@@ -244,7 +293,7 @@ async function fetchGalleryMetadata(studioName, projectId, collectionId) {
 
     let title = `${projectName}'s ${projectType} Gallery | ${studioTitle}`;
     let description = `${projectType} photo gallery by ${studioTitle} on FotoFlow.`;
-    let rawCover = project.projectCover || project.collections?.[0]?.galleryCover || '';
+    let rawCover = project.projectCover || '';
 
     if (collectionId) {
       const colDoc = await db
@@ -268,7 +317,13 @@ async function fetchGalleryMetadata(studioName, projectId, collectionId) {
       }
     }
 
-    const image = rawCover ? getImageUrlByQuality(rawCover, 'web') : '';
+    // Match frontend getCoverUrl(): preserve the stored cover path/quality.
+    // If no explicit cover exists, fall back to the first available collection photo.
+    if (!rawCover) {
+      rawCover = await resolveFallbackGalleryCover(db, studioName, projectId, project, collectionId);
+    }
+
+    const image = rawCover ? getImageUrlByQuality(rawCover, 'covers') : '';
     return { title, description, image };
   } catch (err) {
     console.error('[serveGallery] Firestore error:', err);
