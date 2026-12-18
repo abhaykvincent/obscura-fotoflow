@@ -55,10 +55,28 @@ function getImageUrlByQuality(url, quality = 'web') {
   if (!url || typeof url !== 'string') return '';
   const targetQuality = quality.toLowerCase();
 
-  // If already full CDN URL
+  // Cover metadata may reference a dedicated covers/ object or an automatically
+  // assigned photo already stored as web/. Preserve the source derivative.
+  if (targetQuality === 'covers') {
+    if (url.startsWith('https://cdn.fotoflow.co/')) return url;
+
+    const storageMatch = url.match(/\/v0\/b\/([^/]+)\/o\/([^?#]+)/);
+    if (storageMatch) {
+      return `https://cdn.fotoflow.co/${decodeURIComponent(storageMatch[2])}`;
+    }
+
+    const encodedStorageMatch = url.match(/\/o\/([^?#]+)/);
+    if (encodedStorageMatch && (url.startsWith('http://') || url.startsWith('https://'))) {
+      return `https://cdn.fotoflow.co/${decodeURIComponent(encodedStorageMatch[1])}`;
+    }
+
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    return `https://cdn.fotoflow.co/${url.replace(/^\/+/, '')}`;
+  }
+
+  // Existing quality transformations remain unchanged for non-cover images.
   if (url.startsWith('https://cdn.fotoflow.co/')) {
-    if (url.includes('/covers/')) return url;
-    for (const prefix of ['web', 'thumb', 'original']) {
+    for (const prefix of ['web', 'thumb', 'original', 'covers']) {
       if (url.startsWith(`https://cdn.fotoflow.co/${prefix}/`)) {
         return url.replace(`https://cdn.fotoflow.co/${prefix}/`, `https://cdn.fotoflow.co/${targetQuality}/`);
       }
@@ -66,14 +84,10 @@ function getImageUrlByQuality(url, quality = 'web') {
     return url;
   }
 
-  // Handle Firebase Storage URLs (Production & Emulator) and convert to CDN
   const storageMatch = url.match(/\/v0\/b\/([^/]+)\/o\/([^?#]+)/);
   if (storageMatch) {
     let rawPath = decodeURIComponent(storageMatch[2]);
-    if (rawPath.startsWith('covers/')) {
-      return `https://cdn.fotoflow.co/${rawPath}`;
-    }
-    for (const prefix of ['web', 'thumb', 'original']) {
+    for (const prefix of ['web', 'thumb', 'original', 'covers']) {
       if (rawPath.startsWith(prefix + '/')) {
         rawPath = rawPath.replace(prefix + '/', `${targetQuality}/`);
         break;
@@ -82,19 +96,13 @@ function getImageUrlByQuality(url, quality = 'web') {
     return `https://cdn.fotoflow.co/${rawPath}`;
   }
 
-  // Handle encoded storage URL pattern
   const encodedMatch = url.match(/\/o\/(covers|web|thumb|original)%2F/i);
   if (encodedMatch) {
-    if (encodedMatch[1].toLowerCase() === 'covers') return url;
-    return url.replace(/\/o\/(web|thumb|original)%2F/i, `/o/${targetQuality}%2F`);
+    return url.replace(/\/o\/(web|thumb|original|covers)%2F/i, `/o/${targetQuality}%2F`);
   }
 
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
-  }
-
-  const cleanPath = url.replace(/^\/+/, '');
-  return `https://cdn.fotoflow.co/${cleanPath}`;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  return `https://cdn.fotoflow.co/${url.replace(/^\/+/, '')}`;
 }
 
 /**
