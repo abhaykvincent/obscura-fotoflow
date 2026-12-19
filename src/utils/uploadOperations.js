@@ -654,11 +654,15 @@ export const handleUpload = async ({
         // Only fully persisted photos may affect project/collection metadata or completion events.
         if (persistedPhotos.length > 0) {
             try {
+                const persistedImportFileSize = persistedPhotos.reduce(
+                    (total, photo) => total + (photo.originalSize || 0),
+                    0
+                );
                 const metadataResult = await addUploadedFilesToFirestore(
                     domain,
                     id,
                     collectionId,
-                    importFileSize,
+                    persistedImportFileSize,
                     persistedPhotos,
                     sectionId
                 );
@@ -669,13 +673,13 @@ export const handleUpload = async ({
                     id,
                     collectionId,
                     persistedPhotos,
-                    importFileSize,
+                    persistedImportFileSize,
                     collectionName
                 );
 
                 trackEvent('gallery_uploaded', {
                     domain,
-                    size: importFileSize,
+                    size: persistedImportFileSize,
                     files: persistedPhotos.length,
                 });
 
