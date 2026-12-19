@@ -1579,3 +1579,60 @@ transition-delay: 0.2s;
     } 
     } 
 }}
+
+// Mobile bottom-sheet motion: keep desktop modal behaviour unchanged.
+@media only screen and (max-width: 520px) {
+  .App {
+    .modal-container {
+      .modal-backdrop {
+        transition: background-color 380ms ease, backdrop-filter 380ms ease;
+      }
+
+      // Login has its own dedicated positioning and entrance treatment.
+      &:not(.closingModal) .modal:not(.loginModal) {
+        animation: mobile-modal-sheet-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        will-change: transform, opacity;
+      }
+
+      &.closingModal {
+        .modal:not(.loginModal) {
+          animation: mobile-modal-sheet-out 360ms cubic-bezier(0.4, 0, 1, 1) both !important;
+          will-change: transform, opacity;
+        }
+
+        .modal-backdrop {
+          transition: background-color 360ms ease, backdrop-filter 360ms ease;
+        }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .modal-container:not(.closingModal) .modal:not(.loginModal),
+      .modal-container.closingModal .modal:not(.loginModal) {
+        animation-duration: 1ms !important;
+      }
+    }
+  }
+}
+
+@keyframes mobile-modal-sheet-in {
+  from {
+    transform: translate3d(0, calc(100% + env(safe-area-inset-bottom)), 0);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes mobile-modal-sheet-out {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, calc(100% + env(safe-area-inset-bottom)), 0);
+    opacity: 0.85;
+  }
+}
