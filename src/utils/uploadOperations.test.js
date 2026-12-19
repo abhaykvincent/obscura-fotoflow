@@ -1,6 +1,7 @@
 import {
     generateUploadId,
     UploadWorkerPool,
+    persistUploadedPhotos,
 } from './uploadOperations';
 import {
     UPLOAD_PARENT_STATES,
@@ -94,5 +95,97 @@ describe('Upload Operations & Pipeline Hardening (FF-UPLOAD-18, FF-UPLOAD-19)', 
         expect(progress).toBeCloseTo(87.5, 1);
         // Must compute in under 100ms for 1000 files
         expect(duration).toBeLessThan(200);
+    });
+});
+
+describe('Project photo persistence outcomes', () => {
+    const photos = [
+        {
+            photoId: 'photo-1', name: 'one.jpg', originalSize: 100,
+            storage: { webPath: 'web/1', thumbPath: 'thumb/1' },
+        },
+        {
+            photoId: 'photo-2', name: 'two.jpg', originalSize: 200,
+            storage: { webPath: 'web/2', thumbPath: 'thumb/2' },
+        },
+    ];
+
+    const persist = (overrides = {}) => persistUploadedPhotos(photos, {
+        domain: 'studio',
+        projectId: 'project',
+        collectionId: 'collection',
+        createPhoto: jest.fn().mockResolvedValue(undefined),
+        addToCollection: jest.fn().mockResolvedValue(undefined),
+        ...overrides,
+    });
+
+    test('does not persist a photo when createProjectPhoto fails', async () => {
+        const createPhoto = jest.fn()
+            .mockRejectedValueOnce(new Error('project photo write failed'))
+            .mockResolvedValueOnce(undefined);
+        const addToCollection = jest.fn().mockResolvedValue(undefined);
+
+        const result = await persist({ createPhoto, addToCollection });
+
+        expect(result.persistedPhotos.map((photo) => photo.photoId)).toEqual(['photo-2']);
+        expect(result.failedPhotos.map((photo) => photo.photoId)).toEqual(['photo-1']);
+        expect(addToCollection).toHaveBeenCalledTimes(1);
+        expect(addToCollection).toHaveBeenCalledWith(
+            'studio', 'project', 'collection', expect.objectContaining({ photoId: 'photo-2' })
+        );
+    });
+
+    test('does not persist a photo when addPhotoToCollection fails', async () => {
+        const createPhoto = jest.fn().mockResolvedValue(undefined);
+        const addToCollection = jest.fn()
+            .mockRejectedValueOnce(new Error('collection relationship failed'))
+            .mockResolvedValueOnce(undefined);
+
+        const result = await persist({ createPhoto, addToCollection });
+
+        expect(result.persistedPhotos.map((photo) => photo.photoId)).toEqual(['photo-2']);
+        expect(result.failedPhotos.map((photo) => photo.photoId)).toEqual(['photo-1']);
+        expect(createPhoto).toHaveBeenCalledTimes(2);
+        expect(addToCollection).toHaveBeenCalledTimes(2);
+    });
+
+    test('keeps mixed batches partially successful and tracks every failed photo', async () => {
+        const createPhoto = jest.fn()
+            .mockRejectedValueOnce(new Error('first failed'))
+            .mockResolvedValueOnce(undefined);
+        const addToCollection = jest.fn()
+            .mockResolvedValueOnce(undefined);
+
+        const result = await persist({ createPhoto, addToCollection });
+
+        expect(result.persistedPhotos).toEqual([photos[1]]);
+        expect(result.failedPhotos).toHaveLength(1);
+        expect(result.failedPhotos[0].persistenceError).toBe('first failed');
+    });
+
+    test('returns all photos when both required persistence steps succeed', async () => {
+        const createPhoto = jest.fn().mockResolvedValue(undefined);
+        const addToCollection = jest.fn().mockResolvedValue(undefined);
+
+        const result = await persist({ createPhoto, addToCollection });
+
+        expect(result.persistedPhotos).toEqual(photos);
+        expect(result.failedPhotos).toEqual([]);
+        expect(createPhoto).toHaveBeenCalledTimes(2);
+        expect(addToCollection).toHaveBeenCalledTimes(2);
+    });
+
+    test('skips collection relationship when no collection is supplied', async () => {
+        const createPhoto = jest.fn().mockResolvedValue(undefined);
+        const addToCollection = jest.fn();
+
+        const result = await persist({
+            collectionId: undefined,
+            createPhoto,
+            addToCollection,
+        });
+
+        expect(result.persistedPhotos).toEqual(photos);
+        expect(addToCollection).not.toHaveBeenCalled();
     });
 });
