@@ -1589,6 +1589,10 @@ transition-delay: 0.2s;
       }
 
       // Login has its own dedicated positioning and entrance treatment.
+      .modal:not(.loginModal) {
+        transform: none !important;
+      }
+
       &:not(.closingModal) .modal:not(.loginModal) {
         animation: mobile-modal-sheet-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
         will-change: transform, opacity;
@@ -1617,11 +1621,11 @@ transition-delay: 0.2s;
 
 @keyframes mobile-modal-sheet-in {
   from {
-    transform: translate3d(0, calc(100% + env(safe-area-inset-bottom)), 0);
+    translate: 0 calc(100% + env(safe-area-inset-bottom));
     opacity: 0.85;
   }
   to {
-    transform: translate3d(0, 0, 0);
+    translate: 0 0;
     opacity: 1;
   }
 }
