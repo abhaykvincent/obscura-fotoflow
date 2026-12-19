@@ -163,6 +163,17 @@ describe('Project photo persistence outcomes', () => {
         expect(result.failedPhotos[0].persistenceError).toBe('first failed');
     });
 
+    test('tracks an all-failed batch without reporting persisted photos', async () => {
+        const createPhoto = jest.fn().mockRejectedValue(new Error('write unavailable'));
+        const addToCollection = jest.fn();
+
+        const result = await persist({ createPhoto, addToCollection });
+
+        expect(result.persistedPhotos).toEqual([]);
+        expect(result.failedPhotos.map((photo) => photo.photoId)).toEqual(['photo-1', 'photo-2']);
+        expect(addToCollection).not.toHaveBeenCalled();
+    });
+
     test('returns all photos when both required persistence steps succeed', async () => {
         const createPhoto = jest.fn().mockResolvedValue(undefined);
         const addToCollection = jest.fn().mockResolvedValue(undefined);
