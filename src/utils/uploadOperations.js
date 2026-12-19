@@ -424,6 +424,68 @@ export const processFileArtifacts = async (fileObj, dispatch) => {
 };
 
 /**
+ * Persist uploaded photos and their optional collection relationships.
+ * A photo is successful only after every required persistence step succeeds.
+ */
+export const persistUploadedPhotos = async (
+    files,
+    {
+        domain,
+        projectId,
+        collectionId,
+        createPhoto = createProjectPhoto,
+        addToCollection = addPhotoToCollection,
+    }
+) => {
+    const persistedPhotos = [];
+    const failedPhotos = [];
+
+    for (const file of files) {
+        try {
+            await createPhoto(domain, projectId, {
+                photoId: file.photoId,
+                name: file.name,
+                originalSize: file.originalSize,
+                lastModified: file.lastModified,
+                dateTimeOriginal: file.dateTimeOriginal,
+                dimensions: file.dimensions,
+                urls: { web: file.url, thumb: file.thumbUrl },
+                storage: {
+                    webPath: file.storage.webPath,
+                    thumbPath: file.storage.thumbPath,
+                },
+                status: 'active',
+                collectionId,
+            });
+
+            if (collectionId) {
+                await addToCollection(domain, projectId, collectionId, {
+                    photoId: file.photoId,
+                    name: file.name,
+                    originalSize: file.originalSize,
+                    lastModified: file.lastModified,
+                    dateTimeOriginal: file.dateTimeOriginal,
+                    dimensions: file.dimensions,
+                    urls: { web: file.url, thumb: file.thumbUrl },
+                    storage: file.storage,
+                    status: 'active',
+                });
+            }
+
+            persistedPhotos.push(file);
+        } catch (error) {
+            console.error(`Failed to persist Project Photo ${file.photoId}:`, error);
+            failedPhotos.push({
+                ...file,
+                persistenceError: error?.message || 'Photo persistence failed',
+            });
+        }
+    }
+
+    return { persistedPhotos, failedPhotos };
+};
+
+/**
  * Main Upload Pipeline Entry Point
  *
  * Target flow (Project-Owned Photo Assets):
@@ -565,108 +627,100 @@ export const handleUpload = async ({
     const finalUploadedFiles = results
         .filter((r) => r.status === 'fulfilled' && r.value !== null)
         .map((r) => r.value);
+    const failedPhotos = results
+        .map((result, index) => ({ result, file: initialFiles[index] }))
+        .filter(({ result }) => result.status === 'rejected' || result.value === null)
+        .map(({ result, file }) => ({
+            photoId: file.id,
+            fileId: file.id,
+            name: file.name,
+            error: result.status === 'rejected'
+                ? result.reason?.message || 'Upload failed'
+                : 'Upload failed',
+        }));
 
-    const allSucceeded = finalUploadedFiles.length === initialFiles.length && initialFiles.length > 0;
+    let persistedPhotos = [];
+    let pin = null;
 
     if (finalUploadedFiles.length > 0) {
-        try {
-            // --- Project-Owned Photo Persistence (Phase 3 & 4 of target flow) ---
-            // Persist each canonical Project Photo and create the Collection → Photo relationship.
-            const persistedPhotos = [];
-            for (const file of finalUploadedFiles) {
-                try {
-                    // 4. Persist the canonical Project Photo document (idempotent)
-                    await createProjectPhoto(domain, id, {
-                        photoId: file.photoId,
-                        name: file.name,
-                        originalSize: file.originalSize,
-                        lastModified: file.lastModified,
-                        dateTimeOriginal: file.dateTimeOriginal,
-                        dimensions: file.dimensions,
-                        urls: {
-                            web: file.url,
-                            thumb: file.thumbUrl,
-                        },
-                        storage: {
-                            webPath: file.storage.webPath,
-                            thumbPath: file.storage.thumbPath,
-                        },
-                        status: 'active',
-                        collectionId,
-                    });
+        const persistenceResult = await persistUploadedPhotos(finalUploadedFiles, {
+            domain,
+            projectId: id,
+            collectionId,
+        });
+        persistedPhotos = persistenceResult.persistedPhotos;
+        failedPhotos.push(...persistenceResult.failedPhotos);
 
-                    // 5. Create / update the Collection → Photo relationship
-                    if (collectionId) {
-                        await addPhotoToCollection(domain, id, collectionId, {
-                            photoId: file.photoId,
-                            name: file.name,
-                            originalSize: file.originalSize,
-                            lastModified: file.lastModified,
-                            dateTimeOriginal: file.dateTimeOriginal,
-                            dimensions: file.dimensions,
-                            urls: {
-                                web: file.url,
-                                thumb: file.thumbUrl,
-                            },
-                            storage: file.storage,
-                            status: 'active',
-                        });
-                    }
+        // Only fully persisted photos may affect project/collection metadata or completion events.
+        if (persistedPhotos.length > 0) {
+            try {
+                const metadataResult = await addUploadedFilesToFirestore(
+                    domain,
+                    id,
+                    collectionId,
+                    importFileSize,
+                    persistedPhotos,
+                    sectionId
+                );
+                pin = metadataResult?.pin ?? null;
 
-                    persistedPhotos.push(file);
-                } catch (photoError) {
-                    console.error(`Failed to persist Project Photo ${file.photoId}:`, photoError);
-                    // Still include the file in results; upload succeeded at storage layer.
-                    persistedPhotos.push(file);
-                }
-            }
+                await addUploadCompletionEventToFirestore(
+                    domain,
+                    id,
+                    collectionId,
+                    persistedPhotos,
+                    importFileSize,
+                    collectionName
+                );
 
-            // 6. Update required counters & upload completion events
-            const { pin } = await addUploadedFilesToFirestore(
-                domain,
-                id,
-                collectionId,
-                importFileSize,
-                persistedPhotos,
-                sectionId
-            );
-            await addUploadCompletionEventToFirestore(
-                domain,
-                id,
-                collectionId,
-                persistedPhotos,
-                importFileSize,
-                collectionName
-            );
+                trackEvent('gallery_uploaded', {
+                    domain,
+                    size: importFileSize,
+                    files: persistedPhotos.length,
+                });
 
-            trackEvent('gallery_uploaded', {
-                domain,
-                size: importFileSize,
-                files: persistedPhotos.length,
-            });
-
-            dispatch(fetchProjects({ currentDomain: domain }));
-
-            if (allSucceeded) {
-                dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.COMPLETED));
-                showAlert('success', 'All files uploaded successfully!');
-                return { uploadedFiles: persistedPhotos, pin, error: null };
-            } else {
+                dispatch(fetchProjects({ currentDomain: domain }));
+            } catch (error) {
+                console.error('Firestore batch metadata update failed:', error);
                 dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
-                showAlert('error', 'Some files failed to upload. Check the list.');
-                return { uploadedFiles: persistedPhotos, pin, error: 'Partial failure' };
+                showAlert('error', 'Upload record failed to save.');
+                return {
+                    uploadedFiles: persistedPhotos,
+                    failedPhotos,
+                    error: error.message || 'Upload record failed to save',
+                    pin,
+                };
             }
-        } catch (error) {
-            console.error('Firestore update failed:', error);
-            dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
-            showAlert('error', 'Upload record failed to save.');
-            return { uploadedFiles: finalUploadedFiles, error: error.message, pin: null };
         }
-    } else {
-        dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
-        showAlert('error', 'No files were uploaded.');
-        return { uploadedFiles: [], error: 'All files failed', pin: null };
     }
+
+    const successCount = persistedPhotos.length;
+    const failureCount = initialFiles.length - successCount;
+
+    if (successCount === initialFiles.length && initialFiles.length > 0) {
+        dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.COMPLETED));
+        showAlert('success', 'All files uploaded successfully!');
+        return { uploadedFiles: persistedPhotos, failedPhotos: [], pin, error: null };
+    }
+
+    dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
+    if (successCount > 0) {
+        showAlert('error', `${successCount} files uploaded; ${failureCount} failed. Check the list.`);
+        return {
+            uploadedFiles: persistedPhotos,
+            failedPhotos,
+            pin,
+            error: 'Partial failure',
+        };
+    }
+
+    showAlert('error', 'No files were uploaded successfully.');
+    return {
+        uploadedFiles: [],
+        failedPhotos,
+        pin: null,
+        error: 'All files failed',
+    };
 };
 
 /**
