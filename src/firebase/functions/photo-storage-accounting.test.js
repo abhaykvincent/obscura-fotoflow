@@ -36,6 +36,28 @@ const mockApplyValue = (existing, value) => {
     return value;
 };
 
+const mockApplyUpdate = (path, data = {}) => {
+    const existing = { ...(mockStore.get(path) || {}) };
+    Object.entries(data).forEach(([key, value]) => {
+        if (key.includes('.')) {
+            const parts = key.split('.');
+            let target = existing;
+            parts.slice(0, -1).forEach((part) => {
+                target[part] = target[part] && typeof target[part] === 'object'
+                    ? { ...target[part] }
+                    : {};
+                target = target[part];
+            });
+            const leaf = parts[parts.length - 1];
+            target[leaf] = mockApplyValue(target[leaf], value);
+        } else {
+            // updateDoc replaces a supplied map; it does not recursively merge it.
+            existing[key] = mockApplyValue(undefined, value);
+        }
+    });
+    mockStore.set(path, existing);
+};
+
 const mockApplyWrite = (path, data = {}, { merge = false } = {}) => {
     const existing = merge ? { ...(mockStore.get(path) || {}) } : {};
     Object.entries(data).forEach(([key, value]) => {
@@ -50,12 +72,12 @@ jest.mock('firebase/firestore', () => ({
     getDoc: async (ref) => mockSnapshot(ref.path),
     getDocs: async () => ({ docs: [], size: 0 }),
     setDoc: async (ref, data, options) => mockApplyWrite(ref.path, data, options),
-    updateDoc: async (ref, data) => mockApplyWrite(ref.path, data, { merge: true }),
+    updateDoc: async (ref, data) => mockApplyUpdate(ref.path, data),
     runTransaction: async (db, callback) => {
         const transaction = {
             get: async (ref) => mockSnapshot(ref.path),
             set: (ref, data, options) => mockApplyWrite(ref.path, data, options),
-            update: (ref, data) => mockApplyWrite(ref.path, data, { merge: true }),
+            update: (ref, data) => mockApplyUpdate(ref.path, data),
             delete: (ref) => mockStore.delete(ref.path),
         };
         return callback(transaction);
@@ -86,7 +108,7 @@ jest.mock('../../utils/storageOperations', () => ({
 
 import { createProjectPhoto, deleteProjectPhoto, removePhotoFromCollection, addPhotoToCollection } from './photo-firestore';
 import { addUploadedFilesToFirestore } from './file-firestore';
-import { deleteProjectFromFirestore } from './project-firestore';
+import { deleteProjectFromFirestore, updateProjectStorageToArchive, restoreProjectFromArchive } from './project-firestore';
 
 const DOMAIN = 'monalisa';
 const PROJECT_ID = 'project-1';
@@ -94,8 +116,8 @@ const STUDIO_PATH = `studios/${DOMAIN}`;
 const PROJECT_PATH = `studios/${DOMAIN}/projects/${PROJECT_ID}`;
 const studioUsed = () => mockStore.get(STUDIO_PATH)?.usage?.storage?.used || 0;
 
-const seedStudioAndProject = ({ used = 0, totalFileSize = 0, storage } = {}) => {
-    mockStore.set(STUDIO_PATH, { usage: { storage: { used } } });
+const seedStudioAndProject = ({ used = 0, quota = 100_000, totalFileSize = 0, storage } = {}) => {
+    mockStore.set(STUDIO_PATH, { usage: { storage: { used, quota } } });
     mockStore.set(PROJECT_PATH, {
         id: PROJECT_ID,
         uploadedFilesCount: 0,
@@ -287,6 +309,49 @@ describe('studio storage accounting regression', () => {
 
         expect(studioUsed()).toBe(0);
         expect(mockStore.has(PROJECT_PATH)).toBe(false);
+    });
+
+    it('archive: decrements usage atomically and preserves storage quota', async () => {
+        seedStudioAndProject({ used: 20, quota: 200_000, totalFileSize: 10_000_000 });
+        mockStore.get(PROJECT_PATH).createdAt = Date.now();
+
+        await updateProjectStorageToArchive(DOMAIN, PROJECT_ID);
+
+        expect(studioUsed()).toBe(10);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
+        expect(mockStore.get(PROJECT_PATH).storage.status).toBe('archive');
+
+        // Repeated archive is a no-op and cannot decrement twice.
+        await updateProjectStorageToArchive(DOMAIN, PROJECT_ID);
+        expect(studioUsed()).toBe(10);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
+    });
+
+    it('restore: increments usage atomically and preserves storage quota', async () => {
+        seedStudioAndProject({
+            used: 10,
+            quota: 200_000,
+            totalFileSize: 10_000_000,
+            storage: { status: 'archive', storageHistory: [] },
+        });
+
+        await restoreProjectFromArchive(DOMAIN, PROJECT_ID);
+
+        expect(studioUsed()).toBe(20);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
+        expect(mockStore.get(PROJECT_PATH).storage.status).toBe('active');
+
+        // Repeated restore is a no-op and cannot increment twice.
+        await restoreProjectFromArchive(DOMAIN, PROJECT_ID);
+        expect(studioUsed()).toBe(20);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
+    });
+
+    it('archive/restore with zero-byte project changes status without touching usage', async () => {
+        seedStudioAndProject({ used: 7, quota: 200_000, totalFileSize: 0, storage: { status: 'archive' } });
+        await restoreProjectFromArchive(DOMAIN, PROJECT_ID);
+        expect(studioUsed()).toBe(7);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
     });
 
     it('unit boundary: quota and used are both decimal MB', async () => {
