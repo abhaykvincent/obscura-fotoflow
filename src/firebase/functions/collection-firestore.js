@@ -134,8 +134,7 @@ export const updateCollectionNameInFirestore = async (domain, projectId, collect
 
       if (projectSnapshot.exists()) {
         const projectData = projectSnapshot.data();
-        const previousCollection = (projectData.collections || []).find((collection) => collection.id === collectionId);
-        const updatedCollections = (projectData.collections || []).map(collection => {
+        const updatedCollections = projectData.collections.map(collection => {
             if (collection.id === collectionId) {
                 return { ...collection, name: newName };
             }
@@ -215,7 +214,8 @@ export const updateCollectionStatusByCollectionIdInFirestore = async (domain, pr
         }
 
         const projectData = projectSnapshot.data();
-        const updatedCollections = projectData.collections.map(collection => {
+        const previousCollection = (projectData.collections || []).find((collection) => collection.id === collectionId);
+        const updatedCollections = (projectData.collections || []).map(collection => {
             if (collection.id === collectionId) {
                 return { 
                     ...collection, 
