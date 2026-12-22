@@ -488,7 +488,14 @@ export const handleUpload = async ({
     }));
     dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.OPEN));
 
-    const storage = await getStorageForDomain(domain, bucketUrl);
+    let storage;
+    try {
+        storage = await getStorageForDomain(domain, bucketUrl);
+    } catch (error) {
+        trackEvent('upload_failed', { error_category: 'storage_initialization', file_count_bucket: fileCountBucket });
+        dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
+        return { uploadedFiles: [], error: 'Storage initialization failed', pin: null };
+    }
 
     const pool = new UploadWorkerPool(concurrency);
 
@@ -572,14 +579,11 @@ export const handleUpload = async ({
         .filter((r) => r.status === 'fulfilled' && r.value !== null)
         .map((r) => r.value);
 
-    const storageUploadsSucceeded = finalUploadedFiles.length === initialFiles.length && initialFiles.length > 0;
-
     if (finalUploadedFiles.length > 0) {
         try {
             // --- Project-Owned Photo Persistence (Phase 3 & 4 of target flow) ---
             // Persist each canonical Project Photo and create the Collection → Photo relationship.
             const persistedPhotos = [];
-            let persistenceFailureCount = 0;
             for (const file of finalUploadedFiles) {
                 try {
                     // 4. Persist the canonical Project Photo document (idempotent)
@@ -623,7 +627,6 @@ export const handleUpload = async ({
                     persistedPhotos.push(file);
                 } catch (photoError) {
                     console.error(`Failed to persist Project Photo ${file.photoId}:`, photoError);
-                    persistenceFailureCount += 1;
                 }
             }
 
