@@ -8,6 +8,7 @@ import { showAlert } from '../../app/slices/alertSlice';
 import { LoadingLight } from '../../components/Loading/Loading';
 import { getThumbnailUrl } from '../../utils/urlUtils';
 import './Booking.scss';
+import { trackEvent } from '../../analytics/utils';
 
 // Image assets for packages
 import thaliTyingImg from '../../assets/img/booking/kerala_thali_tying.png';
@@ -515,6 +516,7 @@ export default function Booking() {
 
     try {
       await dispatch(createBooking({ domain: studioName, bookingData })).unwrap();
+      trackEvent('booking_submitted');
       setCurrentStep(4);
       dispatch(showAlert({ type: 'success', message: 'Booking request sent successfully!' }));
     } catch (err) {
