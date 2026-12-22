@@ -18,6 +18,7 @@ import ProjectDetails from './ProjectDetails';
 import { validateForm } from './validation';
 import { initialProjectData } from './constants';
 import './AddProject.scss';
+import { trackEvent } from '../../../analytics/utils';
 
 function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
   const dispatch = useDispatch();
@@ -106,8 +107,10 @@ function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
       : addProject({ domain, projectData });
 
     try {
-      const response = await dispatch(action);
-      const payload = response.payload;
+      const payload = await dispatch(action).unwrap();
+      if (!isSubProject && isFirstProject) {
+        trackEvent('first_project_created', { project_type: projectData.type });
+      }
 
       dispatch(setLoadingContext({ 
         context: `${projectType} created successfully!`, 
