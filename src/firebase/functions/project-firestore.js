@@ -196,6 +196,9 @@ export const updateProjectStatusInFirestore = async (domain, projectId, status) 
             if (status === 'completed') {
                 trackEvent('delivery_completed', { delivery_method: 'gallery' });
             }
+            if (status === 'selected') {
+                trackEvent('selection_completed');
+            }
             let statusColor = status === 'active' ? '#54a134' : status === 'selected' ? '#b55ee4ff' : status === 'deleted' ? 'red' : 'gray'
             console.log(`%cProject status - Updated to "${status}"  %c${projectId}.`, `color: #54a134;`, `color: ${statusColor}; font-weight: bold;`);
         } else {
