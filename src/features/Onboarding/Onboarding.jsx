@@ -151,8 +151,6 @@ function Onboarding() {
       };  
       dispatch(setUser(serializedUser))
 
-      analytics.setUserId(loginUser.email);
-
     }).catch((error) => {
       // Handle Errors here.
       console.log(error)
