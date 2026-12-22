@@ -2,7 +2,7 @@ import { db } from "../app";
 import { doc, collection, getDocs, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove, runTransaction } from "firebase/firestore";
 import { deleteProjectFromStorage } from "../../utils/storageOperations";
 import { generateRandomString } from "../../utils/stringUtils";
-import { isProduction } from "../../analytics/utils";
+import { isProduction, trackEvent } from "../../analytics/utils";
 import { toByteSize } from "../../utils/storageUnits";
 import {
     buildStudioStorageUpdate,
@@ -193,6 +193,9 @@ export const updateProjectStatusInFirestore = async (domain, projectId, status) 
 
         if (projectSnapshot.exists()) {
             await updateDoc(projectDocRef, { status });
+            if (status === 'completed') {
+                trackEvent('delivery_completed', { delivery_method: 'gallery' });
+            }
             let statusColor = status === 'active' ? '#54a134' : status === 'selected' ? '#b55ee4ff' : status === 'deleted' ? 'red' : 'gray'
             console.log(`%cProject status - Updated to "${status}"  %c${projectId}.`, `color: #54a134;`, `color: ${statusColor}; font-weight: bold;`);
         } else {
