@@ -108,8 +108,9 @@ function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
 
     try {
       const payload = await dispatch(action).unwrap();
-      if (!isSubProject && isFirstProject) {
-        trackEvent('first_project_created', { project_type: projectData.type });
+      if (!isSubProject) {
+        trackEvent('project_created', { project_type: projectData.type });
+        if (isFirstProject) trackEvent('first_project_created', { project_type: projectData.type });
       }
 
       dispatch(setLoadingContext({ 
