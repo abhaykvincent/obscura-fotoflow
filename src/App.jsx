@@ -234,7 +234,7 @@ export default function App() {
     const updateViewport = () => {
       const height = viewport?.height || window.innerHeight;
       document.documentElement.style.setProperty('--modal-available-height', height + 'px');
-      document.documentElement.classList.toggle('modal-keyboard-open', height < window.innerHeight - 120);
+      document.querySelector('.App')?.classList.toggle('modal-keyboard-open', height < window.innerHeight - 120);
     };
 
     document.addEventListener('scroll', handleScroll, true);
@@ -251,7 +251,7 @@ export default function App() {
       viewport?.removeEventListener('resize', updateViewport);
       window.removeEventListener('resize', updateViewport);
       document.documentElement.style.removeProperty('--modal-available-height');
-      document.documentElement.classList.remove('modal-keyboard-open');
+      document.querySelector('.App')?.classList.remove('modal-keyboard-open');
     };
   }, []);
 
