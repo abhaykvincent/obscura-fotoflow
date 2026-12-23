@@ -1,4 +1,5 @@
 import { db } from "../app";
+import { trackEvent } from "../../analytics/utils";
 import { doc, collection, getDoc, setDoc, updateDoc, arrayUnion } from "firebase/firestore";
 import { deleteCollectionFromStorage } from "../../utils/storageOperations";
 import { generateRandomString } from "../../utils/stringUtils";
@@ -213,7 +214,8 @@ export const updateCollectionStatusByCollectionIdInFirestore = async (domain, pr
         }
 
         const projectData = projectSnapshot.data();
-        const updatedCollections = projectData.collections.map(collection => {
+        const previousCollection = (projectData.collections || []).find((collection) => collection.id === collectionId);
+        const updatedCollections = (projectData.collections || []).map(collection => {
             if (collection.id === collectionId) {
                 return { 
                     ...collection, 
@@ -226,6 +228,9 @@ export const updateCollectionStatusByCollectionIdInFirestore = async (domain, pr
         });
 
         await updateDoc(projectRef, { collections: updatedCollections });
+        if (status === 'visible' && previousCollection?.status !== 'visible') {
+            trackEvent('gallery_published', { gallery_type: 'photo_collection' });
+        }
         console.log(`Collection ${collectionId} status updated to ${status} for project ${projectId}`);
     } catch (error) {
         console.error("Error updating collection status:", error);

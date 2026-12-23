@@ -9,7 +9,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { login, logout, selectUser, selectUserStudio, setCurrentStudio, setUser } from '../../app/slices/authSlice.js'
 import { showAlert } from '../../app/slices/alertSlice.js'
 import { signInWithPopup } from 'firebase/auth'
-import { analytics, auth, provider } from '../../firebase/app.js'
+import { auth, provider } from '../../firebase/app.js'
 import { GoogleAuthProvider } from 'firebase/auth/cordova'
 import { useSearchParams } from 'react-router-dom'
 import { greetUser } from '../../utils/stringUtils.js'
@@ -151,7 +151,7 @@ function Onboarding() {
       };  
       dispatch(setUser(serializedUser))
 
-      analytics.setUserId(loginUser.email);
+
 
     }).catch((error) => {
       // Handle Errors here.
@@ -177,8 +177,10 @@ function Onboarding() {
     })
     .then((response) => {
       console.log(response)
+      trackEvent('sign_up', { method: 'google', account_type: 'photographer' });
       createStudio(response.studio,user)
           .then((response) => {
+            trackEvent('onboarding_step_completed', { step_name: 'studio_setup', step_index: 1 });
             acceptInvitationCode(ref)
             trackEvent('studio_created',{
               studio_name: response.name,

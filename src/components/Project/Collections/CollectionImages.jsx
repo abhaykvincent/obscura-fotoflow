@@ -26,6 +26,7 @@ import { selectGalleryMode, setGalleryMode } from '../../../app/slices/gallerySl
 import { getOperatingSystem } from '../../../utils/generalUtils';
 import TimelineGallery from '../../../features/TimelineGallery/TimelineGallery';
 import useAdminAuth from '../../../hooks/useAdminAuth';
+import { trackEvent } from '../../../analytics/utils';
 
 const matchesSelection = (image, selectedSet) => [
     image.photoId,
@@ -282,6 +283,11 @@ const CollectionImages = ({ id, collectionId, project, setSelectedCount }) => {
           }
         } 
         else {
+            const usagePercent = storageLimit?.quota > 0 ? (storageLimit.used / storageLimit.quota) * 100 : 0;
+            trackEvent('storage_limit_reached', {
+                usage_percent_bucket: usagePercent >= 100 ? '100%' : usagePercent >= 90 ? '90-99%' : usagePercent >= 75 ? '75-89%' : 'below-75%',
+                plan_tier: (studio?.planName || 'unknown').toLowerCase(),
+            });
             dispatch(showAlert({ type: 'error', message: 'Uploaded <b>file size exceeds</b> your limit! Upgrade' }));
           setIsPhotosImported(false);
         }

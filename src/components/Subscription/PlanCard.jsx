@@ -148,12 +148,12 @@ export default function PlanCard({plan, defaultPlan, defaultStorage, onStorageCh
         </div>}
       { isActive &&
         (plan.name === "Studio" ?
-        <RazorpayButton payment_button_id='pl_PmVGqJ2gzI0OLI' planame={plan.name}/>
+        <RazorpayButton payment_button_id='pl_PmVGqJ2gzI0OLI' planName={plan.name}/>
         : plan.name === "Freelancer" ?
-          <RazorpayButton payment_button_id='pl_Pmcdje8Dbj3cYR'  planame={plan.name}/>
+          <RazorpayButton payment_button_id='pl_Pmcdje8Dbj3cYR' planName={plan.name}/>
           :
           plan.name === "Enterprise" ?
-            <RazorpayButton payment_button_id='pl_PmcfmE5GTfrnNY'  planame={plan.name}/>
+            <RazorpayButton payment_button_id='pl_PmcfmE5GTfrnNY' planName={plan.name}/>
             : <></>)
       }
       <p className='waitlist-label'>{plan.name==='Free' || plan.name==='Core' ? ' ' : plan.isContactSales ? 'Talk to a sales. Book Demo' : ' Pay with UPI . Lock the price.'}</p>

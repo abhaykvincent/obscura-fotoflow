@@ -126,6 +126,8 @@ function Onboarding() {
             navigate 
         }));
         if (completeOnboarding.fulfilled.match(result)) {
+            trackEvent('sign_up', { method: 'google', account_type: 'photographer' });
+            trackEvent('onboarding_step_completed', { step_name: 'studio_setup', step_index: 1 });
             dispatch(hideLoading());
         }
     };

@@ -459,7 +459,13 @@ export const handleUpload = async ({
     concurrency = 4,
 }) => {
     console.log(`Starting upload pipeline for ${files.length} files to bucket: ${bucketUrl || 'default'}`);
-    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const uploadStartedAt = Date.now();
+    const sessionId = `session_${uploadStartedAt}_${Math.random().toString(36).substring(2, 9)}`;
+    const countBucket = (count) => count <= 1 ? '1' : count <= 5 ? '2-5' : count <= 20 ? '6-20' : '21+';
+    const fileCountBucket = countBucket(files.length);
+    const sizeMb = Number(importFileSize) || 0;
+    const sizeBucket = sizeMb <= 100 ? '0-100mb' : sizeMb <= 500 ? '101-500mb' : sizeMb <= 2000 ? '501mb-2gb' : '2gb+';
+    trackEvent('upload_started', { file_count_bucket: fileCountBucket, total_size_bucket: sizeBucket });
 
     // 1. Initialize Canonical Session State with Collision-Proof IDs (FF-UPLOAD-13)
     // fileId is the canonical photoId - no second identity system.
@@ -482,7 +488,14 @@ export const handleUpload = async ({
     }));
     dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.OPEN));
 
-    const storage = await getStorageForDomain(domain, bucketUrl);
+    let storage;
+    try {
+        storage = await getStorageForDomain(domain, bucketUrl);
+    } catch (error) {
+        trackEvent('upload_failed', { error_category: 'storage_initialization', file_count_bucket: fileCountBucket });
+        dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
+        return { uploadedFiles: [], error: 'Storage initialization failed', pin: null };
+    }
 
     const pool = new UploadWorkerPool(concurrency);
 
@@ -566,8 +579,6 @@ export const handleUpload = async ({
         .filter((r) => r.status === 'fulfilled' && r.value !== null)
         .map((r) => r.value);
 
-    const allSucceeded = finalUploadedFiles.length === initialFiles.length && initialFiles.length > 0;
-
     if (finalUploadedFiles.length > 0) {
         try {
             // --- Project-Owned Photo Persistence (Phase 3 & 4 of target flow) ---
@@ -616,9 +627,16 @@ export const handleUpload = async ({
                     persistedPhotos.push(file);
                 } catch (photoError) {
                     console.error(`Failed to persist Project Photo ${file.photoId}:`, photoError);
-                    // Still include the file in results; upload succeeded at storage layer.
-                    persistedPhotos.push(file);
                 }
+            }
+
+            // Only fully persisted photos may be included in collection metadata or completion events.
+            const allSucceeded = persistedPhotos.length === initialFiles.length && initialFiles.length > 0;
+            if (persistedPhotos.length === 0) {
+                trackEvent('upload_failed', { error_category: 'photo_persistence', file_count_bucket: fileCountBucket });
+                dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
+                showAlert('error', 'No photos could be saved to the project.');
+                return { uploadedFiles: [], error: 'Photo persistence failed', pin: null };
             }
 
             // 6. Update required counters & upload completion events
@@ -639,11 +657,16 @@ export const handleUpload = async ({
                 collectionName
             );
 
-            trackEvent('gallery_uploaded', {
-                domain,
-                size: importFileSize,
-                files: persistedPhotos.length,
-            });
+            const durationSeconds = Math.max(0, Math.round((Date.now() - uploadStartedAt) / 1000));
+            const durationBucket = durationSeconds <= 30 ? '0-30s' : durationSeconds <= 120 ? '31-120s' : durationSeconds <= 600 ? '2-10m' : '10m+';
+            const successCountBucket = countBucket(persistedPhotos.length);
+            const failedCountBucket = countBucket(Math.max(0, initialFiles.length - persistedPhotos.length));
+            if (allSucceeded) {
+                trackEvent('upload_completed', { file_count_bucket: successCountBucket, duration_bucket: durationBucket });
+            } else {
+                trackEvent('upload_partial_success', { success_count_bucket: successCountBucket, failed_count_bucket: failedCountBucket });
+            }
+            trackEvent('gallery_uploaded', { size: importFileSize, files: persistedPhotos.length });
 
             dispatch(fetchProjects({ currentDomain: domain }));
 
@@ -658,11 +681,13 @@ export const handleUpload = async ({
             }
         } catch (error) {
             console.error('Firestore update failed:', error);
+            trackEvent('upload_failed', { error_category: 'metadata_persistence', file_count_bucket: fileCountBucket });
             dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
             showAlert('error', 'Upload record failed to save.');
             return { uploadedFiles: finalUploadedFiles, error: error.message, pin: null };
         }
     } else {
+        trackEvent('upload_failed', { error_category: 'file_upload', file_count_bucket: fileCountBucket });
         dispatch(setUploadStatus(UPLOAD_SESSION_STATUS.FAILED));
         showAlert('error', 'No files were uploaded.');
         return { uploadedFiles: [], error: 'All files failed', pin: null };
