@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { signInWithPopup } from 'firebase/auth';
-import { auth, provider } from '../../../firebase/app';
+import { analytics, auth, provider } from '../../../firebase/app';
 import { selectUser, setUser, logout, login } from '../../../app/slices/authSlice';
 import { showAlert } from '../../../app/slices/alertSlice';
 import { trackEvent } from '../../../analytics/utils';
