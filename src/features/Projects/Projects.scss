@@ -733,3 +733,18 @@
     .project-calendar-month { min-width: 620px; }
     .calendar-day { min-height: 88px; }
 }
+
+
+.project-calendar-month .calendar-project {
+    display: block;
+    padding: 4px 6px;
+    overflow: hidden;
+    border: 1px solid $gray6-default-dark;
+    border-radius: 5px;
+    background: rgba($dark-3, .9);
+    color: $gray-default-light;
+    font-size: .7rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
