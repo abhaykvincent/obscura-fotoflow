@@ -124,6 +124,7 @@ export const reopenSelectionGallery = async (domain, projectId, galleryId, updat
     status: 'active', completedAt: null, updatedAt: Date.now(), ...(updatedBy ? { updatedBy } : {}),
   });
   trackEvent('selection_reopened', { reason_category: 'photographer_action' });
+  trackEvent('feature_used', { feature_name: 'selection_reopen', user_type: 'Photographer' });
   await logGalleryActivity(domain, projectId, { type: 'selection_reopened', title: 'Selection Reopened', description: 'Selection gallery was reopened for changes.', galleryId }).catch(() => {});
 };
 
