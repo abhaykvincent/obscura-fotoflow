@@ -446,7 +446,7 @@ function Projects() {
                             <div className="control-wrap view-type-controls">
                                 <div className="label">View</div>
                                 <div className="controls view-mode-selector" role="group" aria-label="Project view">
-                                    {[[VIEW_TYPES.TIMELINE, 'Timeline'], [VIEW_TYPES.STATUS, 'Status'], [VIEW_TYPES.CALENDAR, 'Calendar']].map(([type, label]) => <button type="button" className={`control ${viewType === type ? 'active' : ''}`} key={type} onClick={() => handleViewTypeClick(type)} aria-pressed={viewType === type}>{label}</button>)}
+                                    {[[VIEW_TYPES.TIMELINE, 'Timeline'], [VIEW_TYPES.STATUS, 'Status'], [VIEW_TYPES.CALENDAR, 'Calendar']].map(([type, label]) => <button type="button" className={`control ${(type === VIEW_TYPES.TIMELINE ? [VIEW_TYPES.TIMELINE, VIEW_TYPES.CARDS, VIEW_TYPES.LIST, VIEW_TYPES.REDEFINED].includes(viewType) : viewType === type) ? 'active' : ''}`} key={type} onClick={() => handleViewTypeClick(type)} aria-pressed={viewType === type}>{label}</button>)}
                                 </div>
                                 <div className="label view-format-label">Layout</div>
                                 <div className="controls view-format-selector" role="group" aria-label="Timeline layout">
