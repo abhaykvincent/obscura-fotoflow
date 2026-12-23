@@ -573,6 +573,28 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     setActiveDetailsStage(null);
   };
 
+  // Keep the selected stage visible and centered on touch-oriented devices.
+  const centerTabOnMobile = (stage) => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+
+    const container = scrollContainerRef.current;
+    const tab = stageTabRefs.current[stage];
+    if (!container || !tab) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const tabRect = tab.getBoundingClientRect();
+    const targetLeft = container.scrollLeft
+      + (tabRect.left - containerRect.left)
+      - (container.clientWidth - tabRect.width) / 2;
+    const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+
+    container.scrollTo({
+      left: Math.min(Math.max(targetLeft, 0), maxScrollLeft),
+      behavior: 'smooth',
+    });
+  };
+
   const renderTab = (stage) => {
     const stageDetails = getStageDetails(stage);
     const isTabActive = currentView === 'dashboard'
@@ -581,6 +603,7 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
 
     const handleTabClick = (e) => {
       e.stopPropagation();
+      centerTabOnMobile(stage);
       setActiveDetailsStage(activeDetailsStage === stage ? null : stage);
     };
 
