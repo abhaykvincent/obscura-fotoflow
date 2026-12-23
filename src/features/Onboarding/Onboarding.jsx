@@ -9,7 +9,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { login, logout, selectUser, selectUserStudio, setCurrentStudio, setUser } from '../../app/slices/authSlice.js'
 import { showAlert } from '../../app/slices/alertSlice.js'
 import { signInWithPopup } from 'firebase/auth'
-import { analytics, auth, provider } from '../../firebase/app.js'
+import { auth, provider } from '../../firebase/app.js'
 import { GoogleAuthProvider } from 'firebase/auth/cordova'
 import { useSearchParams } from 'react-router-dom'
 import { greetUser } from '../../utils/stringUtils.js'
@@ -150,8 +150,6 @@ function Onboarding() {
         studio: [],
       };  
       dispatch(setUser(serializedUser))
-
-      analytics.setUserId(loginUser.email);
 
     }).catch((error) => {
       // Handle Errors here.

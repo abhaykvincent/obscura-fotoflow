@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { signInWithPopup } from 'firebase/auth';
-import { analytics, auth, provider } from '../../../firebase/app';
+import { auth, provider } from '../../../firebase/app';
 import { selectUser, setUser, logout, login } from '../../../app/slices/authSlice';
 import { showAlert } from '../../../app/slices/alertSlice';
 import { trackEvent } from '../../../analytics/utils';
@@ -89,7 +89,6 @@ function Onboarding() {
                     studio: studiosResponse,
                 };
                 dispatch(setUser(serializedUser));
-                analytics.setUserId(loginUser.email);
                 
                 if (studiosResponse.length > 0) {
                     setShowStudioSelection(true);
@@ -106,7 +105,6 @@ function Onboarding() {
                 studio: [],
             };
             dispatch(setUser(serializedUser));
-            analytics.setUserId(loginUser.email);
         } catch (error) {
             trackEvent('google_auth_failed');
             console.error(error);
