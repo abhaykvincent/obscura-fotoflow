@@ -321,22 +321,18 @@
   }
 }
 
-/* Horizontal gestures navigate the open stage card without hijacking vertical scroll. */
-.pipeline-stage-details-card {
-  touch-action: pan-y;
-  outline: none;
+/* Touch-only swipe navigation; desktop pointer interactions remain unchanged. */
+@media (hover: none) and (pointer: coarse) {
+  .pipeline-stage-details-card {
+    touch-action: pan-y;
 
-  &:focus-visible {
-    border-color: rgba(33, 173, 228, 0.45);
-    box-shadow: 0 0 0 2px rgba(33, 173, 228, 0.12), 0 12px 40px rgba(0, 0, 0, 0.4);
-  }
+    &.swipe-left {
+      animation: status-card-enter-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
 
-  &.swipe-left {
-    animation: status-card-enter-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  &.swipe-right {
-    animation: status-card-enter-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    &.swipe-right {
+      animation: status-card-enter-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
   }
 }
 
@@ -350,7 +346,7 @@
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: reduce) {
   .pipeline-stage-details-card.swipe-left,
   .pipeline-stage-details-card.swipe-right {
     animation: none;
