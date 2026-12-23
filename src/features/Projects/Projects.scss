@@ -620,3 +620,116 @@
         grid-template-columns: 1fr ;
     }
 }
+
+/* Project workspace views */
+.projects .view-type-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    .label {
+        position: static;
+        width: auto;
+        opacity: 1;
+        animation: none;
+        white-space: nowrap;
+    }
+    .view-mode-selector, .view-format-selector {
+        display: flex;
+        flex-wrap: nowrap;
+    }
+    .view-format-label { margin-left: 8px; }
+    button.control {
+        background: transparent;
+        font: inherit;
+        cursor: pointer;
+    }
+}
+.project-kanban-board {
+    display: grid;
+    grid-auto-columns: minmax(260px, 1fr);
+    grid-auto-flow: column;
+    gap: 16px;
+    padding: 16px;
+    overflow-x: auto;
+    align-items: start;
+}
+.project-kanban-column {
+    min-width: 260px;
+    max-height: calc(100vh - 240px);
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid $gray6-default-dark;
+    border-radius: 12px;
+    background: rgba($dark-2, .55);
+    > header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        color: $gray-default-light;
+        font-weight: 600;
+    }
+    .column-count {
+        color: $gray3-default-dark;
+        font-size: .8rem;
+        font-weight: 500;
+    }
+}
+.project-kanban-items {
+    display: grid;
+    gap: 12px;
+    .project { width: 100%; }
+}
+.project-calendar-view { padding: 16px; }
+.project-calendar-month {
+    margin-bottom: 28px;
+    > h3 { margin: 0 0 12px; color: $gray-default-light; font-weight: 500; }
+}
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid $gray6-default-dark;
+    border-left: 1px solid $gray6-default-dark;
+}
+.calendar-weekdays span {
+    padding: 8px;
+    text-align: center;
+    color: $gray3-default-dark;
+    font-size: .75rem;
+    border-right: 1px solid $gray6-default-dark;
+    border-bottom: 1px solid $gray6-default-dark;
+}
+.calendar-day {
+    min-height: 110px;
+    min-width: 0;
+    padding: 6px;
+    border-right: 1px solid $gray6-default-dark;
+    border-bottom: 1px solid $gray6-default-dark;
+    &.empty { background: rgba($dark-1, .35); }
+    .day-number { color: $gray3-default-dark; font-size: .75rem; }
+    .calendar-project { margin-top: 6px; }
+}
+@media only screen and (max-width: 768px) {
+    .projects .view-control .view-type-controls {
+        display: flex !important;
+        width: 100%;
+        justify-content: flex-start;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        overflow: visible;
+        .label { display: block; margin: 0; }
+        .controls { width: auto; flex: 0 0 auto; }
+    }
+    .projects .view-control .view-type-controls .view-mode-selector {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .project-kanban-board { grid-auto-columns: minmax(250px, 82vw); padding: 12px 8px; }
+    .project-kanban-column { max-height: none; }
+    .project-calendar-view { padding: 12px 8px; overflow-x: auto; }
+    .project-calendar-month { min-width: 620px; }
+    .calendar-day { min-height: 88px; }
+}
