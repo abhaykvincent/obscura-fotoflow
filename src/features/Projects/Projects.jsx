@@ -201,28 +201,33 @@ function Projects() {
         { key: 'uploaded', label: 'In progress' },
         { key: 'selecting', label: 'Selecting' },
         { key: 'selected', label: 'Selected' },
+        { key: 'editing', label: 'Editing' },
+        { key: 'client-review', label: 'Client review' },
         { key: 'completed', label: 'Completed' },
+        { key: 'expired', label: 'Expired' },
     ]), []);
 
-    const calendarMonths = useMemo(() => groupedProjects.map(({ month, projects }) => {
-        const firstProjectDate = projects.reduce((latest, project) => {
-            const date = new Date(project.createdAt);
-            return !isNaN(date) && date < latest ? date : latest;
-        }, new Date());
-        const monthDate = new Date(firstProjectDate.getFullYear(), firstProjectDate.getMonth(), 1);
-        const offset = (monthDate.getDay() + 6) % 7;
-        const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
-        const days = Array.from({ length: offset + daysInMonth }, (_, index) => index < offset ? null : index - offset + 1);
-        const byDay = projects.reduce((map, project) => {
-            const date = new Date(project.createdAt);
-            if (!isNaN(date)) {
-                const day = date.getDate();
-                map[day] = [...(map[day] || []), project];
-            }
+    const calendarMonths = useMemo(() => {
+        const groups = filteredProjects.reduce((map, project) => {
+            const eventDate = project.events?.find(event => event?.date)?.date;
+            const date = new Date(eventDate || project.createdAt);
+            if (isNaN(date)) return map;
+            const month = date.toLocaleString('default', { month: 'long', year: 'numeric' });
+            if (!map[month]) map[month] = { date: new Date(date.getFullYear(), date.getMonth(), 1), projects: [] };
+            map[month].projects.push({ project, day: date.getDate() });
             return map;
         }, {});
-        return { month, days, byDay };
-    }), [groupedProjects]);
+        return Object.entries(groups).sort((a, b) => b[1].date - a[1].date).map(([month, group]) => {
+            const offset = (group.date.getDay() + 6) % 7;
+            const daysInMonth = new Date(group.date.getFullYear(), group.date.getMonth() + 1, 0).getDate();
+            const days = Array.from({ length: offset + daysInMonth }, (_, index) => index < offset ? null : index - offset + 1);
+            const byDay = group.projects.reduce((map, item) => {
+                map[item.day] = [...(map[item.day] || []), item.project];
+                return map;
+            }, {});
+            return { month, days, byDay };
+        });
+    }, [filteredProjects]);
 
     const renderStatusBoard = () => (
         <div className="project-kanban-board">
@@ -253,7 +258,7 @@ function Projects() {
                     <div className="calendar-grid">
                         {days.map((day, index) => (
                             <div className={`calendar-day${day ? '' : ' empty'}`} key={`${month}-${index}`}>
-                                {day && <><span className="day-number">{day}</span>{(byDay[day] || []).map(project => <div className="calendar-project" key={project.id}><ProjectCard project={project} type="projects" /></div>)}</>}
+                                {day && <><span className="day-number">{day}</span>{(byDay[day] || []).map(project => <div className="calendar-project" key={project.id}>{project.name}</div>)}</>}
                             </div>
                         ))}
                     </div>
