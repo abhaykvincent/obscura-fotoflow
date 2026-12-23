@@ -1437,6 +1437,7 @@ transition-delay: 0.2s;
         margin-top: 8px*0 !important;
         padding: 8px*3 0;
         padding-bottom: 8px*16;
+        margin-bottom: 0px;
         .form-section.stared-templates{
           margin-top: 0;
           .project-validity-options.template-options{
@@ -1675,9 +1676,9 @@ transition-delay: 0.2s;
         overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
         scrollbar-gutter: stable;
-        padding-bottom: 24px;
+        padding-bottom: 8px*6;
         scroll-padding-bottom: 24px;
-        transition: max-height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: max-height 600ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       .modal:not(.loginModal) .actions {
@@ -1699,7 +1700,7 @@ transition-delay: 0.2s;
     }
 
     &.modal-keyboard-open .modal-container {
-      --modal-sheet-max-height: calc(var(--modal-available-height, 100dvh) - env(safe-area-inset-top) - 8px);
+      --modal-sheet-max-height: calc(var(--modal-available-height, 100dvh) + 132px - env(safe-area-inset-top) - 8px);
 
       .modal:not(.loginModal) {
         max-height: var(--modal-sheet-max-height);
