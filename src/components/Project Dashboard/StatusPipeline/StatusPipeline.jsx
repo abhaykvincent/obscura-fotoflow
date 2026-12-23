@@ -510,7 +510,9 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
 
   // Swipe the open status card to move through the workflow stages.
   const handleCardPointerDown = (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    // This interaction is intentionally touch-only; mouse users keep the
+    // existing click-to-open workflow without swipe navigation.
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
     swipeStartRef.current = { x: event.clientX, y: event.clientY };
   };
 
@@ -529,18 +531,6 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     if (nextIndex === currentIndex) return;
 
     setSwipeDirection(deltaX < 0 ? 'left' : 'right');
-    setActiveDetailsStage(stages[nextIndex]);
-  };
-
-  const handleCardKeyDown = (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const stages = [...STAGES, 'Payment'];
-    const currentIndex = stages.indexOf(activeDetailsStage);
-    const direction = event.key === 'ArrowRight' ? 1 : -1;
-    const nextIndex = Math.min(stages.length - 1, Math.max(0, currentIndex + direction));
-    if (nextIndex === currentIndex) return;
-    setSwipeDirection(direction > 0 ? 'left' : 'right');
     setActiveDetailsStage(stages[nextIndex]);
   };
 
@@ -655,12 +645,10 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
             key={activeDetailsStage}
             className={`pipeline-stage-details-card glass-card ${swipeDirection ? `swipe-${swipeDirection}` : 'fade-in'}`}
             role="group"
-            aria-label={`${activeDetailsStage} status details. Use left and right arrow keys or swipe to change stage.`}
-            tabIndex={0}
+            aria-label={`${activeDetailsStage} status details.`}
             onPointerDown={handleCardPointerDown}
             onPointerUp={handleCardPointerUp}
             onPointerCancel={() => { swipeStartRef.current = null; }}
-            onKeyDown={handleCardKeyDown}
           >
             <div className="card-header">
               <h4>{activeDetailsStage} Stage</h4>
