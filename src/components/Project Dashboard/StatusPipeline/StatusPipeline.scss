@@ -320,3 +320,35 @@
     box-shadow: 0 0 4px rgba(255, 77, 79, 0.2);
   }
 }
+
+/* Touch-only swipe navigation; desktop pointer interactions remain unchanged. */
+@media (hover: none) and (pointer: coarse) {
+  .pipeline-stage-details-card {
+    touch-action: pan-y;
+
+    &.swipe-left {
+      animation: status-card-enter-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    &.swipe-right {
+      animation: status-card-enter-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+}
+
+@keyframes status-card-enter-left {
+  from { opacity: 0.35; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes status-card-enter-right {
+  from { opacity: 0.35; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (hover: none) and (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  .pipeline-stage-details-card.swipe-left,
+  .pipeline-stage-details-card.swipe-right {
+    animation: none;
+  }
+}
