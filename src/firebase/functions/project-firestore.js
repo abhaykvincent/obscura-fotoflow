@@ -193,7 +193,17 @@ export const updateProjectStatusInFirestore = async (domain, projectId, status) 
         const projectSnapshot = await getDoc(projectDocRef);
 
         if (projectSnapshot.exists()) {
+            const previousStatus = projectSnapshot.data()?.status || 'unknown';
             await updateDoc(projectDocRef, { status });
+            if (previousStatus !== status) {
+                trackEvent('project_status_changed', {
+                    from_status: previousStatus,
+                    to_status: status,
+                });
+                if (previousStatus === 'draft' && status === 'active') {
+                    trackEvent('booking_confirmed', { lead_to_confirm_bucket: 'confirmed' });
+                }
+            }
             if (status === 'completed') {
                 trackEvent('delivery_completed', { delivery_method: 'gallery' });
             }
@@ -313,6 +323,7 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
     const projectDocRef = doc(db, 'studios', domain, 'projects', projectId);
 
     try {
+        let didArchive = false;
         await runTransaction(db, async (transaction) => {
             const projectSnapshot = await transaction.get(projectDocRef);
             if (!projectSnapshot.exists()) {
@@ -377,7 +388,9 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
                     idempotency: 'archived',
                 }));
             }
+            didArchive = true;
         });
+        if (didArchive) trackEvent('project_archived', { age_bucket: 'unknown' });
         console.log(`Project ${projectId} storage status updated to archive.`);
     } catch (error) {
         console.error(`Error updating project storage for ${projectId}: ${error.message}`);
@@ -394,6 +407,7 @@ export const restoreProjectFromArchive = async (domain, projectId) => {
     const projectDocRef = doc(db, 'studios', domain, 'projects', projectId);
 
     try {
+        let didRestore = false;
         await runTransaction(db, async (transaction) => {
             const projectSnapshot = await transaction.get(projectDocRef);
             if (!projectSnapshot.exists()) {
@@ -430,7 +444,9 @@ export const restoreProjectFromArchive = async (domain, projectId) => {
                     idempotency: 'restored',
                 }));
             }
+            didRestore = true;
         });
+        if (didRestore) trackEvent('project_restored', { age_bucket: 'unknown' });
         console.log(`Project ${projectId} storage status restored to active.`);
     } catch (error) {
         console.error(`Error restoring project storage for ${projectId}: ${error.message}`);

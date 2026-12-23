@@ -4,7 +4,7 @@
 
 .dashboard-tabs{
 	min-width: 100%;
-	margin-top: 8px;
+	margin-top: 8px*3;
 	.tabs{
 		display:flex;
 		width: max-content;
@@ -1542,9 +1542,10 @@
 			}
 		}
 		.selection-requests-list.dashboard{
-			margin-left: 8px;
+			margin-left: 12px;
+			background-color: rgba(0, 0, 0, 0.01);
 			.selection-request-item{
-				width : calc(100vw - 8px*4);
+				width : calc(100vw - 8px*3.3);
 			}
 		}
 		.dashboard-overview{
@@ -1598,7 +1599,7 @@
 		
 	}
 	.dashboard-tabs .tab-content{
-		padding-top: 8px;
+		padding-top: 8px*2;
 	}
 }
 @keyframes sub-card-reveal {

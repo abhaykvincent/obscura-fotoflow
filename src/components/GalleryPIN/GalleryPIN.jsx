@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MdLockOutline } from 'react-icons/md';
 import { isPinValid, savePinToLocalStorage, PIN_LENGTH } from '../../utils/pinUtils';
 import './GalleryPIN.scss';
-import { setUserType } from '../../analytics/utils';
+import { setUserType, trackEvent } from '../../analytics/utils';
 
 function GalleryPIN({ setAuthenticated, projectPin, projectId }) {
   const [pin, setPin] = useState(new Array(PIN_LENGTH).fill(''));
@@ -25,11 +25,13 @@ function GalleryPIN({ setAuthenticated, projectPin, projectId }) {
     const pinToCheck = newPin || pin;
     const enteredPin = pinToCheck.join('');
     if (enteredPin === projectPin) {
+      trackEvent('gallery_pin_submitted', { result: 'success' });
       setAuthenticated(true);
       savePinToLocalStorage(enteredPin, projectId);
       setUserType('Client');
 
     } else {
+      trackEvent('gallery_pin_submitted', { result: 'failure' });
       setPinError(true);
       setTimeout(() => resetPin(), 500);
     }

@@ -336,6 +336,9 @@ const resolvePackageTemplate = (name) => {
 export default function Booking() {
   const { studioName } = useParams();
   const dispatch = useDispatch();
+  useEffect(() => {
+    trackEvent('booking_viewed', { booking_source: 'public_page' });
+  }, []);
 
   // Redux Selectors
   const studio = useSelector(selectGalleryStudio);
