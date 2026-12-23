@@ -223,11 +223,13 @@ export default function App() {
       const body = event.target;
       if (!body?.classList?.contains('modal-body')) return;
       const container = getContainer(body);
-      if (!container || body.scrollHeight <= body.clientHeight + 8) return;
+      if (!container) return;
 
+      // Collapse as soon as the user returns to the top. Do not depend on
+      // overflow remaining after expansion: the larger viewport may remove it.
       if (body.scrollTop <= 2 && !container.classList.contains('is-input-focused')) {
         container.classList.remove('is-expanded');
-      } else if (body.scrollTop > 4) {
+      } else if (body.scrollHeight > body.clientHeight + 8 && body.scrollTop > 4) {
         container.classList.add('is-expanded');
       }
     };
