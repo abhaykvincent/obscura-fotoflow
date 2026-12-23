@@ -1,6 +1,6 @@
 .status-pipeline-container {
   position: relative;
-  margin-bottom: 8px*2;
+  margin-bottom: 8px*4;
   margin-top: 8px*0.5;
   width: 100%;
   max-width: 100%;
@@ -34,7 +34,7 @@
   }
 
   &::before {
-    left: 1px;
+    left: 2px;
     background: linear-gradient(
       to right,
       rgba(13, 13, 13, 0.92) 0%,
@@ -46,12 +46,24 @@
 
   &::after {
     right: 1px;
+    width: 8px*4.5;
     background: linear-gradient(
       to left,
       rgba(13, 13, 13, 0.92) 0%,
       rgba(13, 13, 13, 0.6) 45%,
       rgba(13, 13, 13, 0) 100%
     );
+    backdrop-filter: blur(1px);
+    backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  mask-image: linear-gradient(
+    to left,
+    transparent 0%,
+    black 100%
+  );
+
+
     box-shadow: inset -14px 0 16px -14px rgba(0, 0, 0, 0.85);
   }
 
@@ -81,6 +93,8 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.25);
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 8px*2.4;
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
 
@@ -214,6 +228,7 @@
   backdrop-filter: blur(25px);
   -webkit-backdrop-filter: blur(25px);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
   z-index: 100;
