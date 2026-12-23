@@ -3,9 +3,10 @@ import { doc, collection, getDocs, getDoc, setDoc, updateDoc, arrayUnion, arrayR
 import { deleteProjectFromStorage } from "../../utils/storageOperations";
 import { generateRandomString } from "../../utils/stringUtils";
 import { isProduction } from "../../analytics/utils";
-import { toByteSize } from "../../utils/storageUnits";
+import { bytesToMB, toByteSize } from "../../utils/storageUnits";
 import {
     buildStudioStorageUpdate,
+    buildStudioStorageFieldUpdate,
     STORAGE_ACCOUNTING_OPERATIONS,
 } from "./storageAccounting";
 
@@ -302,56 +303,76 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
         throw new Error('Domain and Project ID are required for archiving.');
     }
 
+    const studioDocRef = doc(db, 'studios', domain);
     const projectDocRef = doc(db, 'studios', domain, 'projects', projectId);
 
     try {
-        const projectSnapshot = await getDoc(projectDocRef);
+        await runTransaction(db, async (transaction) => {
+            const projectSnapshot = await transaction.get(projectDocRef);
+            if (!projectSnapshot.exists()) {
+                throw new Error('Project does not exist.');
+            }
 
-        if (projectSnapshot.exists()) {
             const projectData = projectSnapshot.data();
-            
             if (projectData.storage?.status === 'archive') {
                 console.log(`Project ${projectId} is already archived.`);
                 return;
             }
 
-            const retentionYears = parseInt(projectData.fileRetentionYears || '1');
+            // Read and validate the studio in the same transaction so the status
+            // transition and accounting delta commit atomically. Never let an
+            // increment transform initialize missing/corrupt usage to a negative value.
+            const totalBytes = toByteSize(projectData.totalFileSize, 'project.totalFileSize');
+            const studioSnapshot = await transaction.get(studioDocRef);
+
+            if (totalBytes > 0) {
+                if (!studioSnapshot.exists()) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio storage usage is missing. Reconcile studio storage before retrying.`
+                    );
+                }
+
+                const usedMB = studioSnapshot.data()?.usage?.storage?.used;
+                const requiredMB = bytesToMB(totalBytes, 'project.totalFileSize');
+                if (typeof usedMB !== 'number' || !Number.isFinite(usedMB) || usedMB < 0) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio usage.storage.used is missing or invalid. Reconcile studio storage before retrying.`
+                    );
+                }
+                if (usedMB < requiredMB) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio storage usage (${usedMB} MB) is lower than the project size (${requiredMB} MB). Reconcile studio storage before retrying.`
+                    );
+                }
+            }
+
+            const retentionYears = parseInt(projectData.fileRetentionYears || '1', 10);
             const storageExpiryDate = new Date(projectData.createdAt);
             storageExpiryDate.setMonth(storageExpiryDate.getMonth() + (retentionYears * 12));
-            storageExpiryDate.setDate(storageExpiryDate.getDate() + 30); // 30-day grace period
+            storageExpiryDate.setDate(storageExpiryDate.getDate() + 30);
 
-            const newStorageHistoryEntry = {
-                status: 'archive',
-                dateMoved: Date.now(),
-            };
-
-            const updatedData = {
+            const historyEntry = { status: 'archive', dateMoved: Date.now() };
+            transaction.update(projectDocRef, {
                 status: 'archive',
                 storage: {
                     ...projectData.storage,
                     status: 'archive',
                     expiryDate: storageExpiryDate.getTime(),
-                    storageHistory: arrayUnion(newStorageHistoryEntry)
-                }
-            };
+                    storageHistory: arrayUnion(historyEntry),
+                },
+            });
 
-            await updateDoc(projectDocRef, updatedData);
-            console.log(`Project ${projectId} storage status updated to archive.`);
-
-            // Decrement studio storage usage (Hot Storage) in MB from bytes.
-            const studioDocRef = doc(db, 'studios', domain);
-            const totalBytes = toByteSize(projectData.totalFileSize, 'project.totalFileSize');
-            await updateDoc(studioDocRef, buildStudioStorageUpdate(totalBytes, {
-                operation: STORAGE_ACCOUNTING_OPERATIONS.PROJECT_ARCHIVE,
-                direction: 'decrement',
-                domain,
-                projectId,
-                idempotency: 'archived',
-            }));
-        } else {
-            console.error(`Project ${projectId} does not exist.`);
-            throw new Error('Project does not exist.');
-        }
+            if (totalBytes > 0) {
+                transaction.update(studioDocRef, buildStudioStorageFieldUpdate(totalBytes, {
+                    operation: STORAGE_ACCOUNTING_OPERATIONS.PROJECT_ARCHIVE,
+                    direction: 'decrement',
+                    domain,
+                    projectId,
+                    idempotency: 'archived',
+                }));
+            }
+        });
+        console.log(`Project ${projectId} storage status updated to archive.`);
     } catch (error) {
         console.error(`Error updating project storage for ${projectId}: ${error.message}`);
         throw error;
@@ -363,52 +384,48 @@ export const restoreProjectFromArchive = async (domain, projectId) => {
         throw new Error('Domain and Project ID are required for restoration.');
     }
 
+    const studioDocRef = doc(db, 'studios', domain);
     const projectDocRef = doc(db, 'studios', domain, 'projects', projectId);
 
     try {
-        const projectSnapshot = await getDoc(projectDocRef);
+        await runTransaction(db, async (transaction) => {
+            const projectSnapshot = await transaction.get(projectDocRef);
+            if (!projectSnapshot.exists()) {
+                throw new Error('Project does not exist.');
+            }
 
-        if (projectSnapshot.exists()) {
             const projectData = projectSnapshot.data();
-
             if (projectData.storage?.status !== 'archive') {
                 console.log(`Project ${projectId} is not archived.`);
                 return;
             }
 
+            await transaction.get(studioDocRef);
             const now = Date.now();
+            const historyEntry = { status: 'active', dateMoved: now };
 
-            const newStorageHistoryEntry = {
-                status: 'active',
-                dateMoved: now,
-            };
-
-            const updatedData = {
+            transaction.update(projectDocRef, {
                 status: 'active',
                 storage: {
                     ...projectData.storage,
                     status: 'active',
                     lastRestoredAt: now,
-                    storageHistory: arrayUnion(newStorageHistoryEntry)
-                }
-            };
+                    storageHistory: arrayUnion(historyEntry),
+                },
+            });
 
-            await updateDoc(projectDocRef, updatedData);
-            console.log(`Project ${projectId} storage status restored to active.`);
-
-            // Increment studio storage usage back (Hot Storage) in MB from bytes.
-            const studioDocRef = doc(db, 'studios', domain);
             const totalBytes = toByteSize(projectData.totalFileSize, 'project.totalFileSize');
-            await updateDoc(studioDocRef, buildStudioStorageUpdate(totalBytes, {
-                operation: STORAGE_ACCOUNTING_OPERATIONS.PROJECT_RESTORE,
-                direction: 'increment',
-                domain,
-                projectId,
-                idempotency: 'restored',
-            }));
-        } else {
-            throw new Error('Project does not exist.');
-        }
+            if (totalBytes > 0) {
+                transaction.update(studioDocRef, buildStudioStorageFieldUpdate(totalBytes, {
+                    operation: STORAGE_ACCOUNTING_OPERATIONS.PROJECT_RESTORE,
+                    direction: 'increment',
+                    domain,
+                    projectId,
+                    idempotency: 'restored',
+                }));
+            }
+        });
+        console.log(`Project ${projectId} storage status restored to active.`);
     } catch (error) {
         console.error(`Error restoring project storage for ${projectId}: ${error.message}`);
         throw error;

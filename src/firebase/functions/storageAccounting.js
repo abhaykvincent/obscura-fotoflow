@@ -85,6 +85,41 @@ export const buildStudioStorageUpdate = (bytes, {
 };
 
 /**
+ * Builds an updateDoc/transaction.update field-path update.
+ *
+ * Firestore replaces a map when updateDoc receives a nested map value.
+ * A dotted field path targets only the leaf and preserves sibling fields
+ * such as usage.storage.quota.
+ */
+export const buildStudioStorageFieldUpdate = (bytes, {
+    operation,
+    direction = 'increment',
+    domain,
+    projectId,
+    photoId,
+    idempotency = 'applied',
+    reason,
+} = {}) => {
+    const byteSize = toByteSize(bytes, 'storage byte size');
+    const deltaMB = computeStudioStorageDeltaMB(byteSize, { direction });
+
+    logStorageAccounting({
+        studioId: domain,
+        projectId,
+        photoId,
+        operation,
+        originalBytes: byteSize,
+        deltaMB,
+        idempotency,
+        reason,
+    });
+
+    return {
+        'usage.storage.used': increment(deltaMB),
+    };
+};
+
+/**
  * Emits a structured accounting outcome/diagnostic record.
  */
 export const logStorageAccountingOutcome = (payload) => {
