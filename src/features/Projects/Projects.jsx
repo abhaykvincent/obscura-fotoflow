@@ -35,6 +35,9 @@ const VIEW_TYPES = {
     CARDS: 'cards',
     LIST: 'list',
     REDEFINED: 'redefined',
+    TIMELINE: 'timeline',
+    STATUS: 'status',
+    CALENDAR: 'calendar',
 };
 
 const MODAL_IDS = {
@@ -192,6 +195,72 @@ function Projects() {
     const handleViewTypeClick = useCallback((type) => {
         setViewType(type);
     }, []);
+
+    const statusColumns = useMemo(() => ([
+        { key: 'draft', label: 'Draft' },
+        { key: 'uploaded', label: 'In progress' },
+        { key: 'selecting', label: 'Selecting' },
+        { key: 'selected', label: 'Selected' },
+        { key: 'completed', label: 'Completed' },
+    ]), []);
+
+    const calendarMonths = useMemo(() => groupedProjects.map(({ month, projects }) => {
+        const firstProjectDate = projects.reduce((latest, project) => {
+            const date = new Date(project.createdAt);
+            return !isNaN(date) && date < latest ? date : latest;
+        }, new Date());
+        const monthDate = new Date(firstProjectDate.getFullYear(), firstProjectDate.getMonth(), 1);
+        const offset = (monthDate.getDay() + 6) % 7;
+        const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
+        const days = Array.from({ length: offset + daysInMonth }, (_, index) => index < offset ? null : index - offset + 1);
+        const byDay = projects.reduce((map, project) => {
+            const date = new Date(project.createdAt);
+            if (!isNaN(date)) {
+                const day = date.getDate();
+                map[day] = [...(map[day] || []), project];
+            }
+            return map;
+        }, {});
+        return { month, days, byDay };
+    }), [groupedProjects]);
+
+    const renderStatusBoard = () => (
+        <div className="project-kanban-board">
+            {statusColumns.map(column => {
+                const projectsInColumn = filteredProjects.filter(project => {
+                    const status = String(project.status || 'draft').toLowerCase();
+                    if (column.key === 'uploaded') return ['uploaded', 'upload', 'in-progress', 'in progress'].includes(status);
+                    return status === column.key;
+                });
+                return (
+                    <section className="project-kanban-column" key={column.key}>
+                        <header><span>{column.label}</span><span className="column-count">{projectsInColumn.length}</span></header>
+                        <div className="project-kanban-items">
+                            {projectsInColumn.map(project => <ProjectCard project={project} key={project.id} type="projects" />)}
+                        </div>
+                    </section>
+                );
+            })}
+        </div>
+    );
+
+    const renderCalendar = () => (
+        <div className="project-calendar-view">
+            {calendarMonths.map(({ month, days, byDay }) => (
+                <section className="project-calendar-month" key={month}>
+                    <h3>{month}</h3>
+                    <div className="calendar-grid calendar-weekdays">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => <span key={day}>{day}</span>)}</div>
+                    <div className="calendar-grid">
+                        {days.map((day, index) => (
+                            <div className={`calendar-day${day ? '' : ' empty'}`} key={`${month}-${index}`}>
+                                {day && <><span className="day-number">{day}</span>{(byDay[day] || []).map(project => <div className="calendar-project" key={project.id}><ProjectCard project={project} type="projects" /></div>)}</>}
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            ))}
+        </div>
+    );
 
     const handleLoadMore = useCallback(() => {
         setVisibleDays(prevDays => {
@@ -370,27 +439,16 @@ function Projects() {
                             </div>
 
                             <div className="control-wrap view-type-controls">
-                                <div className="controls">
-                                    <div className={`control ctrl-cards ${viewType === VIEW_TYPES.CARDS ? 'active' : ''}`}
-                                        onClick={() => handleViewTypeClick(VIEW_TYPES.CARDS)}
-                                        role="button" aria-label="Card View" tabIndex={0}
-                                    >
-                                        <div className="icon card-view"></div>
-                                    </div>
-                                    <div className={`control ctrl-redefined ${viewType === VIEW_TYPES.REDEFINED ? 'active' : ''}`}
-                                        onClick={() => handleViewTypeClick(VIEW_TYPES.REDEFINED)}
-                                        role="button" aria-label="Redefined View" tabIndex={0}
-                                    >
-                                        <div className="icon redefined-view"></div>
-                                    </div>
-                                    <div className={`control ctrl-list ${viewType === VIEW_TYPES.LIST ? 'active' : ''}`}
-                                        onClick={() => handleViewTypeClick(VIEW_TYPES.LIST)}
-                                        role="button" aria-label="List View" tabIndex={0}
-                                    >
-                                        <div className="icon list-view"></div>
-                                    </div>
+                                <div className="label">View</div>
+                                <div className="controls view-mode-selector" role="group" aria-label="Project view">
+                                    {[[VIEW_TYPES.TIMELINE, 'Timeline'], [VIEW_TYPES.STATUS, 'Status'], [VIEW_TYPES.CALENDAR, 'Calendar']].map(([type, label]) => <button type="button" className={`control ${viewType === type ? 'active' : ''}`} key={type} onClick={() => handleViewTypeClick(type)} aria-pressed={viewType === type}>{label}</button>)}
                                 </div>
-                                <div className="label mini-icons view">View</div>
+                                <div className="label view-format-label">Layout</div>
+                                <div className="controls view-format-selector" role="group" aria-label="Timeline layout">
+                                    <button type="button" className={`control ctrl-cards ${viewType === VIEW_TYPES.CARDS ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.CARDS)} aria-label="Card View" aria-pressed={viewType === VIEW_TYPES.CARDS}><span className="icon card-view" /></button>
+                                    <button type="button" className={`control ctrl-redefined ${viewType === VIEW_TYPES.REDEFINED ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.REDEFINED)} aria-label="Redefined View" aria-pressed={viewType === VIEW_TYPES.REDEFINED}><span className="icon redefined-view" /></button>
+                                    <button type="button" className={`control ctrl-list ${viewType === VIEW_TYPES.LIST ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.LIST)} aria-label="List View" aria-pressed={viewType === VIEW_TYPES.LIST}><span className="icon list-view" /></button>
+                                </div>
                             </div>
                         </div>
                         <div className="separator horizontal"></div>
@@ -407,7 +465,7 @@ function Projects() {
                 </div>
             
             }
-                {filteredProjects.length > 0 || allProjects.length === 0 ? renderProjectGroups() : renderEmptyState()}
+                {filteredProjects.length > 0 || allProjects.length === 0 ? (viewType === VIEW_TYPES.STATUS ? renderStatusBoard() : viewType === VIEW_TYPES.CALENDAR ? renderCalendar() : renderProjectGroups()) : renderEmptyState()}
 
             </main>
         </>
