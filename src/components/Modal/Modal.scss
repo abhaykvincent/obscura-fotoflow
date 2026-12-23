@@ -1707,14 +1707,13 @@ transition-delay: 0.2s;
 
       .modal:not(.loginModal) .modal-body {
         flex: 1 1 auto;
-        max-height: calc(var(--modal-available-height, 100dvh) - 124px - env(safe-area-inset-bottom));
-        min-height: 96px;
+        max-height: calc(var(--modal-available-height, 100dvh) - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
         scroll-padding-bottom: 40px;
       }
 
-      .modal-container.is-input-focused .modal:not(.loginModal) .modal-body {
+      &.is-input-focused .modal:not(.loginModal) .modal-body {
         flex: 1 1 auto;
-        max-height: calc(var(--modal-available-height, 100dvh) - 116px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        max-height: calc(var(--modal-available-height, 100dvh) - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       }
     }
   }
