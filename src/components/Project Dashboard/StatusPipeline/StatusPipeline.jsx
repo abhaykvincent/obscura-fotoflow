@@ -48,6 +48,8 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
   const selectionRequests = useSelector(selectSelectionRequests) || [];
   const galleriesFromStore = useSelector((s) => s.selectionGalleries?.byProject?.[project?.id] || []);
   const [activeDetailsStage, setActiveDetailsStage] = useState(null);
+  const [swipeDirection, setSwipeDirection] = useState('');
+  const swipeStartRef = useRef(null);
   const [overflowShadows, setOverflowShadows] = useState({ left: false, right: false });
   const containerRef = useRef(null);
   const scrollContainerRef = useRef(null);
@@ -506,6 +508,42 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
     }
   };
 
+  // Swipe the open status card to move through the workflow stages.
+  const handleCardPointerDown = (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handleCardPointerUp = (event) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+
+    const stages = [...STAGES, 'Payment'];
+    const currentIndex = stages.indexOf(activeDetailsStage);
+    const nextIndex = Math.min(stages.length - 1, Math.max(0, currentIndex + (deltaX < 0 ? 1 : -1)));
+    if (nextIndex === currentIndex) return;
+
+    setSwipeDirection(deltaX < 0 ? 'left' : 'right');
+    setActiveDetailsStage(stages[nextIndex]);
+  };
+
+  const handleCardKeyDown = (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const stages = [...STAGES, 'Payment'];
+    const currentIndex = stages.indexOf(activeDetailsStage);
+    const direction = event.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = Math.min(stages.length - 1, Math.max(0, currentIndex + direction));
+    if (nextIndex === currentIndex) return;
+    setSwipeDirection(direction > 0 ? 'left' : 'right');
+    setActiveDetailsStage(stages[nextIndex]);
+  };
+
   const handleAction = (actionType) => {
     switch (actionType) {
       case 'activate': {
@@ -613,7 +651,17 @@ const StatusPipeline = ({ project, currentView, setView, activeTab, setActiveTab
       {activeDetailsStage && (() => {
         const details = getStageDetails(activeDetailsStage);
         return (
-          <div className="pipeline-stage-details-card glass-card fade-in">
+          <div
+            key={activeDetailsStage}
+            className={`pipeline-stage-details-card glass-card ${swipeDirection ? `swipe-${swipeDirection}` : 'fade-in'}`}
+            role="group"
+            aria-label={`${activeDetailsStage} status details. Use left and right arrow keys or swipe to change stage.`}
+            tabIndex={0}
+            onPointerDown={handleCardPointerDown}
+            onPointerUp={handleCardPointerUp}
+            onPointerCancel={() => { swipeStartRef.current = null; }}
+            onKeyDown={handleCardKeyDown}
+          >
             <div className="card-header">
               <h4>{activeDetailsStage} Stage</h4>
               <span className={`status-badge ${details.status}`}>
