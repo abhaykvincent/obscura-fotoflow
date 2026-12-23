@@ -3,7 +3,7 @@ import { doc, collection, getDocs, getDoc, setDoc, updateDoc, arrayUnion, arrayR
 import { deleteProjectFromStorage } from "../../utils/storageOperations";
 import { generateRandomString } from "../../utils/stringUtils";
 import { isProduction } from "../../analytics/utils";
-import { toByteSize } from "../../utils/storageUnits";
+import { bytesToMB, toByteSize } from "../../utils/storageUnits";
 import {
     buildStudioStorageUpdate,
     buildStudioStorageFieldUpdate,
@@ -319,9 +319,32 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
                 return;
             }
 
-            // Read the studio in the same transaction so the status transition
-            // and its accounting delta commit atomically.
-            await transaction.get(studioDocRef);
+            // Read and validate the studio in the same transaction so the status
+            // transition and accounting delta commit atomically. Never let an
+            // increment transform initialize missing/corrupt usage to a negative value.
+            const totalBytes = toByteSize(projectData.totalFileSize, 'project.totalFileSize');
+            const studioSnapshot = await transaction.get(studioDocRef);
+
+            if (totalBytes > 0) {
+                if (!studioSnapshot.exists()) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio storage usage is missing. Reconcile studio storage before retrying.`
+                    );
+                }
+
+                const usedMB = studioSnapshot.data()?.usage?.storage?.used;
+                const requiredMB = bytesToMB(totalBytes, 'project.totalFileSize');
+                if (typeof usedMB !== 'number' || !Number.isFinite(usedMB) || usedMB < 0) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio usage.storage.used is missing or invalid. Reconcile studio storage before retrying.`
+                    );
+                }
+                if (usedMB < requiredMB) {
+                    throw new Error(
+                        `Cannot archive project ${projectId}: studio storage usage (${usedMB} MB) is lower than the project size (${requiredMB} MB). Reconcile studio storage before retrying.`
+                    );
+                }
+            }
 
             const retentionYears = parseInt(projectData.fileRetentionYears || '1', 10);
             const storageExpiryDate = new Date(projectData.createdAt);
@@ -339,7 +362,6 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
                 },
             });
 
-            const totalBytes = toByteSize(projectData.totalFileSize, 'project.totalFileSize');
             if (totalBytes > 0) {
                 transaction.update(studioDocRef, buildStudioStorageFieldUpdate(totalBytes, {
                     operation: STORAGE_ACCOUNTING_OPERATIONS.PROJECT_ARCHIVE,
