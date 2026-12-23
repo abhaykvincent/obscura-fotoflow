@@ -200,6 +200,9 @@ export const updateProjectStatusInFirestore = async (domain, projectId, status) 
                     from_status: previousStatus,
                     to_status: status,
                 });
+                if (previousStatus === 'draft' && status === 'active') {
+                    trackEvent('booking_confirmed', { lead_to_confirm_bucket: 'confirmed' });
+                }
             }
             if (status === 'completed') {
                 trackEvent('delivery_completed', { delivery_method: 'gallery' });
