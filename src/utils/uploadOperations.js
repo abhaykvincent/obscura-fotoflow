@@ -261,6 +261,7 @@ export const uploadDerivativeWorker = async ({
                     const delayMs = initialRetryDelay * Math.pow(2, retries);
                     console.log(`Retrying ${fileName} (${derivativeType}) in ${delayMs}ms... (Attempt ${retries}/${maxRetries})`);
                     
+                    trackEvent('upload_retry', { retry_scope: derivativeType === 'web' || derivativeType === 'thumb' ? 'derivative' : 'session' });
                     dispatch(retryDerivative({ fileId, derivativeType }));
                     await delay(delayMs);
                     executeUpload().then(resolve).catch(reject);
@@ -381,19 +382,26 @@ export const processFileArtifacts = async (fileObj, dispatch) => {
         progress: 75,
     }));
 
-    const compressedWeb = await imageCompression(rawFile, {
-        maxWidthOrHeight: 4096,
-        maxSizeMB: 4,
-        useWebWorker: true,
-    });
+    let compressedWeb;
+    let compressedThumb;
+    try {
+        compressedWeb = await imageCompression(rawFile, {
+            maxWidthOrHeight: 4096,
+            maxSizeMB: 4,
+            useWebWorker: true,
+        });
 
-    const compressedThumb = await imageCompression(rawFile, {
-        maxWidthOrHeight: 1024,
-        maxSizeMB: 0.1,
-        fileType: 'image/webp',
-        initialQuality: 0.7,
-        useWebWorker: true,
-    });
+        compressedThumb = await imageCompression(rawFile, {
+            maxWidthOrHeight: 1024,
+            maxSizeMB: 0.1,
+            fileType: 'image/webp',
+            initialQuality: 0.7,
+            useWebWorker: true,
+        });
+    } catch (error) {
+        trackEvent('photo_processing_failed', { processing_stage: 'compression' });
+        throw error;
+    }
 
     const webFile = new File([compressedWeb], name, { type: compressedWeb.type || 'image/jpeg' });
     const thumbFile = new File([compressedThumb], name, { type: compressedThumb.type || 'image/webp' });

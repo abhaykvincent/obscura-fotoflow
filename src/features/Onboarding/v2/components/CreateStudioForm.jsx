@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { openModal } from '../../../../app/slices/modalSlice';
 import { showLoading } from '../../../../app/slices/loadingSlice';
+import { trackEvent } from '../../../../analytics/utils';
 
 const CreateStudioForm = ({ user, formData, studioName, updateFormData, onNext, errors, isDomainAvailable, isCheckingDomain, disabled, validateStudioForm, validateAllSetForm }) => {
     const [suggestSubDomains] = useState(['-studio', '-photography', '-weddings']);
@@ -28,10 +29,20 @@ const CreateStudioForm = ({ user, formData, studioName, updateFormData, onNext, 
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (isCreateDisabled) return;
+        if (isCreateDisabled) {
+            trackEvent('onboarding_validation_failed', {
+                step_name: 'studio_setup',
+                field_group: !formData.studioName || formData.studioName.length <= 3 ? 'studio_name' :
+                    !formData.studioDomain || formData.studioDomain.length <= 3 || !isDomainAvailable ? 'studio_domain' :
+                    'consent',
+            });
+            return;
+        }
         if (validateStudioForm() && validateAllSetForm()) {
             dispatch(showLoading({context:'Creating your studio...', subcontext:''}));
             onNext();
+        } else {
+            trackEvent('onboarding_validation_failed', { step_name: 'studio_setup', field_group: 'form' });
         }
     };
 
