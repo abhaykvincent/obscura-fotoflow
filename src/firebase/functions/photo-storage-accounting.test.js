@@ -327,6 +327,46 @@ describe('studio storage accounting regression', () => {
         expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
     });
 
+    it('archive: rejects when studio storage usage is missing and leaves project active', async () => {
+        seedStudioAndProject({ totalFileSize: 10_000_000 });
+        mockStore.delete(STUDIO_PATH);
+        mockStore.get(PROJECT_PATH).createdAt = Date.now();
+
+        await expect(updateProjectStorageToArchive(DOMAIN, PROJECT_ID))
+            .rejects.toThrow(/studio storage usage is missing/i);
+
+        expect(mockStore.get(PROJECT_PATH).storage?.status).not.toBe('archive');
+        expect(mockStore.has(STUDIO_PATH)).toBe(false);
+    });
+
+    it.each([
+        ['negative', -0.1153],
+        ['non-numeric', '20'],
+        ['NaN', NaN],
+        ['infinite', Infinity],
+    ])('archive: rejects %s studio usage without mutating project status', async (_label, used) => {
+        seedStudioAndProject({ used, totalFileSize: 10_000_000 });
+        mockStore.get(PROJECT_PATH).createdAt = Date.now();
+
+        await expect(updateProjectStorageToArchive(DOMAIN, PROJECT_ID))
+            .rejects.toThrow(/usage\.storage\.used is missing or invalid/i);
+
+        expect(mockStore.get(STUDIO_PATH).usage.storage.used).toBe(used);
+        expect(mockStore.get(PROJECT_PATH).storage?.status).not.toBe('archive');
+    });
+
+    it('archive: rejects when studio usage is smaller than project size', async () => {
+        seedStudioAndProject({ used: 9.999, quota: 200_000, totalFileSize: 10_000_000 });
+        mockStore.get(PROJECT_PATH).createdAt = Date.now();
+
+        await expect(updateProjectStorageToArchive(DOMAIN, PROJECT_ID))
+            .rejects.toThrow(/lower than the project size/i);
+
+        expect(studioUsed()).toBe(9.999);
+        expect(mockStore.get(STUDIO_PATH).usage.storage.quota).toBe(200_000);
+        expect(mockStore.get(PROJECT_PATH).storage?.status).not.toBe('archive');
+    });
+
     it('restore: increments usage atomically and preserves storage quota', async () => {
         seedStudioAndProject({
             used: 10,
