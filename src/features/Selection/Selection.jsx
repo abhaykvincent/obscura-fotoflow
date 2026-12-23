@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback, memo } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import Lottie from 'react-lottie';
@@ -45,6 +45,7 @@ import {
   hasCollectionPhotoRefs,
 } from '../../utils/selectionGalleryUtils';
 import './Selection.scss';
+import { trackEvent } from '../../analytics/utils';
 
 /**
  * SyncStatus Component: Displays the current synchronization state.
@@ -118,6 +119,7 @@ export default function Selection() {
   // gallery id in :collectionId position (old links stay working).
   const routeGalleryId = selectionGalleryId || null;
   const pinValid = isPinValid(projectId);
+  const selectionStartedRef = useRef(false);
 
   const [project, setProject] = useState();
   const [galleries, setGalleries] = useState([]);
@@ -165,6 +167,12 @@ export default function Selection() {
     animationData,
     rendererSettings: { preserveAspectRatio: 'xMidYMid slice' }
   }), []);
+
+  useEffect(() => {
+    if (!pinValid || !project || !galleriesLoaded || galleryLoading || selectionStartedRef.current) return;
+    selectionStartedRef.current = true;
+    trackEvent('selection_started', { selection_mode: galleryMode ? 'selection_gallery' : 'legacy' });
+  }, [pinValid, project, galleriesLoaded, galleryLoading, galleryMode]);
 
   // --- Fetch the photographer's studio once (for the saved contact number) ---
   useEffect(() => {
@@ -686,6 +694,7 @@ export default function Selection() {
       setFinishing(true);
       try {
         await completeSelectionGallery(studioName, projectId, viewGallery.id, { completedBy: 'client' });
+        trackEvent('selection_submitted', { selected_count_bucket: selectedIds.length <= 5 ? '1-5' : selectedIds.length <= 20 ? '6-20' : selectedIds.length <= 50 ? '21-50' : '51+' });
         // Preserve legacy project-level completion for the default gallery
         if (viewGallery.id === 'default') {
           await updateProjectStatusInFirestore(studioName, projectId, 'selected');
@@ -707,6 +716,7 @@ export default function Selection() {
     try {
       await updateCollectionStatusFinished();
       await updateProjectStatusInFirestore(studioName, projectId, 'selected');
+      trackEvent('selection_submitted', { selected_count_bucket: selectedIds.length <= 5 ? '1-5' : selectedIds.length <= 20 ? '6-20' : selectedIds.length <= 50 ? '21-50' : '51+' });
     } catch (error) {
       console.error('Failed to update project status:', error);
     }

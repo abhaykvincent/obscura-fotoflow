@@ -151,6 +151,8 @@ function Onboarding() {
       };  
       dispatch(setUser(serializedUser))
 
+
+
     }).catch((error) => {
       // Handle Errors here.
       console.log(error)
@@ -175,8 +177,10 @@ function Onboarding() {
     })
     .then((response) => {
       console.log(response)
+      trackEvent('sign_up', { method: 'google', account_type: 'photographer' });
       createStudio(response.studio,user)
           .then((response) => {
+            trackEvent('onboarding_step_completed', { step_name: 'studio_setup', step_index: 1 });
             acceptInvitationCode(ref)
             trackEvent('studio_created',{
               studio_name: response.name,

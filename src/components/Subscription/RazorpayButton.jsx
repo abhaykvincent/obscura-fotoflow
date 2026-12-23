@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
+import { trackEvent } from '../../analytics/utils';
 
-const RazorpayButton = ({ payment_button_id }) => {
+const RazorpayButton = ({ payment_button_id, planName }) => {
   useEffect(() => {
     // Check if button already exists in the document
     const existingButton = document.querySelector(
@@ -44,7 +45,16 @@ const RazorpayButton = ({ payment_button_id }) => {
     };
   }, [payment_button_id]);
 
-  return <form id={payment_button_id}></form>;
+  return (
+    <form
+      id={payment_button_id}
+      onClickCapture={(event) => {
+        if (event.target.closest('button, input[type="submit"]')) {
+          trackEvent('checkout_started', { plan_tier: (planName || 'unknown').toLowerCase() });
+        }
+      }}
+    />
+  );
 };
 
 export default RazorpayButton;

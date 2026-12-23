@@ -110,11 +110,9 @@ const handleSuggestedNameChange = (event) => {
           newCollection: data,
         })
       )
-        .then((id) => {
-          trackEvent('collection_created', {
-            project_id: project.id,
-            collection_id: id.payload.collection.id,
-          });
+        .unwrap()
+        .then((result) => {
+          trackEvent('collection_created', { collection_type: 'photo_collection' });
 
           dispatch(
             showAlert({
@@ -124,9 +122,10 @@ const handleSuggestedNameChange = (event) => {
           );
 
           navigate(
-            `/${defaultStudio.domain}/gallery/${project.id}/${id.payload.collection.id}`
+            `/${defaultStudio.domain}/gallery/${project.id}/${result.collection.id}`
           );
         })
+        .catch(() => dispatch(showAlert({ type: 'error', message: 'Could not create gallery. Please try again.' })))
         .finally(() => dispatch(hideLoading())); // Dispatch hideLoading in finally
     }, 500);
   } else {

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './Subscription.scss';
 import { useSelector } from 'react-redux';
 import { selectUserStudio } from '../../app/slices/authSlice';
 import { Link, Navigate } from 'react-router-dom';
 import { initialPlans } from '../../data/plans';
 import PlanCard from './PlanCard';
+import { trackEvent } from '../../analytics/utils';
 
 // Main Subscription component
 function Subscription() {
@@ -13,6 +14,10 @@ function Subscription() {
   //return <Navigate to={`/${defaultStudio.domain}`} replace />;
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [showPaidFeatures, setShowPaidFeatures] = useState(false);
+
+  useEffect(() => {
+    trackEvent('subscription_viewed', { plan_context: 'pricing_page' });
+  }, []);
 
   const handleStorageChange = (planName, newDefaultPlan) => {
     const updatedPlans = plans.map(plan => 

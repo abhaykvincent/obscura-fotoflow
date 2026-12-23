@@ -13,6 +13,7 @@ import {
   orderBy,
 } from 'firebase/firestore';
 import { generateRandomString } from '../../utils/stringUtils';
+import { trackEvent } from '../../analytics/utils';
 import {
   normalizeGallery,
   normalizeCategory,
@@ -106,6 +107,7 @@ export const activateSelectionGallery = async (domain, projectId, galleryId, upd
   await updateDoc(galleryDocRef(domain, projectId, galleryId), {
     status: 'active', activatedAt: Date.now(), updatedAt: Date.now(), ...(updatedBy ? { updatedBy } : {}),
   });
+  trackEvent('gallery_published', { gallery_type: 'selection_gallery' });
   await logGalleryActivity(domain, projectId, { type: 'selection_gallery_activated', title: 'Selection Activated', description: 'Client selection is now open.', galleryId }).catch(() => {});
 };
 
@@ -113,6 +115,7 @@ export const completeSelectionGallery = async (domain, projectId, galleryId, { c
   await updateDoc(galleryDocRef(domain, projectId, galleryId), {
     status: 'completed', completedAt: Date.now(), updatedAt: Date.now(), updatedBy: completedBy,
   });
+  if (completedBy === 'photographer') trackEvent('selection_completed');
   await logGalleryActivity(domain, projectId, { type: 'selection_completed', title: 'Selection Completed', description: 'Client completed the selection gallery.', galleryId }).catch(() => {});
 };
 

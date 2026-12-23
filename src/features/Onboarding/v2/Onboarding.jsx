@@ -89,6 +89,7 @@ function Onboarding() {
                     studio: studiosResponse,
                 };
                 dispatch(setUser(serializedUser));
+                analytics.setUserId(loginUser.email);
                 
                 if (studiosResponse.length > 0) {
                     setShowStudioSelection(true);
@@ -105,6 +106,7 @@ function Onboarding() {
                 studio: [],
             };
             dispatch(setUser(serializedUser));
+            analytics.setUserId(loginUser.email);
         } catch (error) {
             trackEvent('google_auth_failed');
             console.error(error);
@@ -124,6 +126,8 @@ function Onboarding() {
             navigate 
         }));
         if (completeOnboarding.fulfilled.match(result)) {
+            trackEvent('sign_up', { method: 'google', account_type: 'photographer' });
+            trackEvent('onboarding_step_completed', { step_name: 'studio_setup', step_index: 1 });
             dispatch(hideLoading());
         }
     };

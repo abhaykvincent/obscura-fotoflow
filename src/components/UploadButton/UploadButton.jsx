@@ -11,6 +11,7 @@ import { addAllFileSizesToMB, validateFileTypes, extractExifData } from '../../u
 import { createNotification } from '../../app/slices/notificationSlice';
 import { fetchProjects, updateCollectionStatus } from '../../app/slices/projectsSlice';
 import { addUploadedFilesToFirestore, addUploadCompletionEventToFirestore } from '../../firebase/functions/firestore';
+import { trackEvent } from '../../analytics/utils';
 
 // import { fetchProject } from '../../firebase/functions/firestore'; // fetchProject seems unused in this component
 
@@ -176,6 +177,11 @@ function UploadButton({
       }
     } 
     else {
+        const usagePercent = storageLimit?.quota > 0 ? (storageLimit.used / storageLimit.quota) * 100 : 0;
+        trackEvent('storage_limit_reached', {
+          usage_percent_bucket: usagePercent >= 100 ? '100%' : usagePercent >= 90 ? '90-99%' : usagePercent >= 75 ? '75-89%' : 'below-75%',
+          plan_tier: (studiodata?.planName || 'unknown').toLowerCase(),
+        });
         localDispatch(showAlert({ type: 'error', message: 'Uploaded <b>file size exceeds</b> your limit! Upgrade' }));
       setIsPhotosImported(false);
     }
