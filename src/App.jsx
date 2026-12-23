@@ -204,30 +204,77 @@ export default function App() {
   // Shared adaptive behaviour for mobile modal sheets.
   useEffect(() => {
     const getContainer = (target) => target?.closest?.('.modal-container');
+    const getModalBody = (target) => target?.closest?.('.modal-body');
+
+    const keepFocusedFieldVisible = (field) => {
+      const body = getModalBody(field);
+      if (!body || !field?.getBoundingClientRect) return;
+      const fieldRect = field.getBoundingClientRect();
+      const bodyRect = body.getBoundingClientRect();
+      const inset = 16;
+      if (fieldRect.bottom > bodyRect.bottom - inset) {
+        body.scrollTop += fieldRect.bottom - bodyRect.bottom + inset;
+      } else if (fieldRect.top < bodyRect.top + inset) {
+        body.scrollTop -= bodyRect.top + inset - fieldRect.top;
+      }
+    };
+
     const handleScroll = (event) => {
       const body = event.target;
       if (!body?.classList?.contains('modal-body')) return;
       const container = getContainer(body);
-      if (container && body.scrollHeight > body.clientHeight + 8 && body.scrollTop > 4) {
+      if (!container || body.scrollHeight <= body.clientHeight + 8) return;
+
+      if (body.scrollTop <= 2 && !container.classList.contains('is-input-focused')) {
+        container.classList.remove('is-expanded');
+      } else if (body.scrollTop > 4) {
         container.classList.add('is-expanded');
       }
     };
 
+    const handleFocusIn = (event) => {
+      if (!event.target.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+      const container = getContainer(event.target);
+      if (!container) return;
+      container.classList.add('is-expanded', 'is-input-focused');
+      // Wait for the browser to begin its keyboard viewport resize before
+      // adjusting the inner scroll position.
+      window.setTimeout(() => keepFocusedFieldVisible(event.target), 80);
+    };
+
+    const handleFocusOut = (event) => {
+      const container = getContainer(event.target);
+      if (!container) return;
+      window.setTimeout(() => {
+        if (!container.contains(document.activeElement) ||
+            !document.activeElement.matches?.('input, textarea, select, [contenteditable="true"]')) {
+          container.classList.remove('is-input-focused');
+          const body = container.querySelector('.modal-body');
+          if (body?.scrollTop <= 2) container.classList.remove('is-expanded');
+        }
+      }, 0);
+    };
+
     let touchStartY = null;
+    let touchStartContainer = null;
     const handleTouchStart = (event) => {
-      if (!event.target.closest?.('.modal-header')) return;
+      const header = event.target.closest?.('.modal-header');
+      if (!header) return;
       touchStartY = event.touches?.[0]?.clientY ?? null;
+      touchStartContainer = getContainer(header);
     };
     const handleTouchEnd = (event) => {
       if (touchStartY === null) return;
       const endY = event.changedTouches?.[0]?.clientY;
       const delta = endY == null ? 0 : endY - touchStartY;
-      const container = getContainer(event.target);
-      if (container && Math.abs(delta) > 36) {
-        if (delta < 0) container.classList.add('is-expanded');
-        else container.classList.remove('is-expanded');
+      if (touchStartContainer && Math.abs(delta) > 36) {
+        if (delta < 0) touchStartContainer.classList.add('is-expanded');
+        else if (!touchStartContainer.classList.contains('is-input-focused')) {
+          touchStartContainer.classList.remove('is-expanded');
+        }
       }
       touchStartY = null;
+      touchStartContainer = null;
     };
 
     const viewport = window.visualViewport;
@@ -235,9 +282,20 @@ export default function App() {
       const height = viewport?.height || window.innerHeight;
       document.documentElement.style.setProperty('--modal-available-height', height + 'px');
       document.querySelector('.App')?.classList.toggle('modal-keyboard-open', height < window.innerHeight - 120);
+
+      const activeField = document.activeElement;
+      if (activeField?.matches?.('input, textarea, select, [contenteditable="true"]')) {
+        const container = getContainer(activeField);
+        if (container) {
+          container.classList.add('is-expanded', 'is-input-focused');
+          keepFocusedFieldVisible(activeField);
+        }
+      }
     };
 
     document.addEventListener('scroll', handleScroll, true);
+    document.addEventListener('focusin', handleFocusIn, true);
+    document.addEventListener('focusout', handleFocusOut, true);
     document.addEventListener('touchstart', handleTouchStart, { passive: true });
     document.addEventListener('touchend', handleTouchEnd, { passive: true });
     viewport?.addEventListener('resize', updateViewport);
@@ -246,6 +304,8 @@ export default function App() {
 
     return () => {
       document.removeEventListener('scroll', handleScroll, true);
+      document.removeEventListener('focusin', handleFocusIn, true);
+      document.removeEventListener('focusout', handleFocusOut, true);
       document.removeEventListener('touchstart', handleTouchStart);
       document.removeEventListener('touchend', handleTouchEnd);
       viewport?.removeEventListener('resize', updateViewport);
