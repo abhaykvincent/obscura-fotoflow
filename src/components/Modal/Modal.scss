@@ -1632,11 +1632,11 @@ transition-delay: 0.2s;
 
 @keyframes mobile-modal-sheet-out {
   from {
-    transform: translate3d(0, 0, 0);
+    translate: 0 0;
     opacity: 1;
   }
   to {
-    transform: translate3d(0, calc(100% + env(safe-area-inset-bottom)), 0);
+    translate: 0 calc(100% + env(safe-area-inset-bottom));
     opacity: 0.85;
   }
 }
