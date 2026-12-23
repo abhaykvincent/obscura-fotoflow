@@ -332,8 +332,7 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
 
             const projectData = projectSnapshot.data();
             if (projectData.storage?.status === 'archive') {
-                if (didArchive) trackEvent('project_archived', { age_bucket: 'unknown' });
-        console.log(`Project ${projectId} is already archived.`);
+                console.log(`Project ${projectId} is already archived.`);
                 return;
             }
 
@@ -391,6 +390,7 @@ export const updateProjectStorageToArchive = async (domain, projectId) => {
             }
             didArchive = true;
         });
+        if (didArchive) trackEvent('project_archived', { age_bucket: 'unknown' });
         console.log(`Project ${projectId} storage status updated to archive.`);
     } catch (error) {
         console.error(`Error updating project storage for ${projectId}: ${error.message}`);
