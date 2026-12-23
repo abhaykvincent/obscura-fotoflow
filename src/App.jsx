@@ -201,6 +201,60 @@ export default function App() {
     }
   }, [modals]);
 
+  // Shared adaptive behaviour for mobile modal sheets.
+  useEffect(() => {
+    const getContainer = (target) => target?.closest?.('.modal-container');
+    const handleScroll = (event) => {
+      const body = event.target;
+      if (!body?.classList?.contains('modal-body')) return;
+      const container = getContainer(body);
+      if (container && body.scrollHeight > body.clientHeight + 8 && body.scrollTop > 4) {
+        container.classList.add('is-expanded');
+      }
+    };
+
+    let touchStartY = null;
+    const handleTouchStart = (event) => {
+      if (!event.target.closest?.('.modal-header')) return;
+      touchStartY = event.touches?.[0]?.clientY ?? null;
+    };
+    const handleTouchEnd = (event) => {
+      if (touchStartY === null) return;
+      const endY = event.changedTouches?.[0]?.clientY;
+      const delta = endY == null ? 0 : endY - touchStartY;
+      const container = getContainer(event.target);
+      if (container && Math.abs(delta) > 36) {
+        if (delta < 0) container.classList.add('is-expanded');
+        else container.classList.remove('is-expanded');
+      }
+      touchStartY = null;
+    };
+
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const height = viewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty('--modal-available-height', height + 'px');
+      document.documentElement.classList.toggle('modal-keyboard-open', height < window.innerHeight - 120);
+    };
+
+    document.addEventListener('scroll', handleScroll, true);
+    document.addEventListener('touchstart', handleTouchStart, { passive: true });
+    document.addEventListener('touchend', handleTouchEnd, { passive: true });
+    viewport?.addEventListener('resize', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    updateViewport();
+
+    return () => {
+      document.removeEventListener('scroll', handleScroll, true);
+      document.removeEventListener('touchstart', handleTouchStart);
+      document.removeEventListener('touchend', handleTouchEnd);
+      viewport?.removeEventListener('resize', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      document.documentElement.style.removeProperty('--modal-available-height');
+      document.documentElement.classList.remove('modal-keyboard-open');
+    };
+  }, []);
+
   useEffect(() => {
     if(defaultStudio?.domain){
         getCurrentSubscription(defaultStudio.domain)
