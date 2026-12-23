@@ -352,7 +352,7 @@
 
 // Touch devices: keep project-gallery photo tiles inside the gallery stacking
 // context. Desktop hover zoom remains unchanged.
-@media (hover: none), (pointer: coarse) {
+@media (max-width: 720px) and (hover: none), (max-width: 720px) and (pointer: coarse) {
   .App main .project-collection {
     position: relative;
     isolation: isolate;
