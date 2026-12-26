@@ -37,7 +37,7 @@ const sortPhotos = (photos, organization) => {
     let comparison = 0;
     if (sortBy === 'name') comparison = String(a.photo?.name || '').localeCompare(String(b.photo?.name || ''), undefined, { numeric: true, sensitivity: 'base' });
     else if (sortBy === 'size') comparison = (Number(a.photo?.size || a.photo?.fileSize || 0) - Number(b.photo?.size || b.photo?.fileSize || 0));
-    else if (sortBy === 'selected') comparison = Number(a.photo?.status === 'selected') - Number(b.photo?.status === 'selected');
+    else if (sortBy === 'selected') comparison = Number(b.photo?.status === 'selected') - Number(a.photo?.status === 'selected');
     else if (sortBy === 'upload') comparison = getUploadTime(a.photo) - getUploadTime(b.photo);
     else {
       const aTime = captureTime(a.photo);
@@ -56,9 +56,10 @@ const sortPhotos = (photos, organization) => {
 const buildPhotoGroups = (photos, organization) => {
   if (organization.groupBy === 'none') return [{ id: 'all', label: '', photos }];
 
-  if (organization.groupBy === 'session' && organization.sortBy === 'smart') {
+  if (organization.groupBy === 'session' && ['smart', 'capture'].includes(organization.sortBy)) {
     const result = runTemporalSegmentation(photos, { timeGapMinutes: 30 });
-    const groups = result.segments.map((segment) => ({
+    const orderedSegments = organization.direction === 'desc' ? [...result.segments].reverse() : result.segments;
+    const groups = orderedSegments.map((segment) => ({
       id: segment.id,
       label: new Date(segment.startTime).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
       photos: segment.photos,
@@ -74,6 +75,7 @@ const buildPhotoGroups = (photos, organization) => {
       const timestamp = resolveCaptureTimestamp(photo)?.timestamp;
       label = timestamp ? new Date(timestamp).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Capture date unavailable';
     } else if (organization.groupBy === 'camera') label = getCamera(photo);
+    else if (organization.groupBy === 'session') label = 'Capture time unavailable';
     else label = getFileType(photo);
 
     if (!buckets.has(label)) buckets.set(label, []);
