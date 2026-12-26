@@ -44,6 +44,13 @@ const GalleryOrganizationControl = ({ value, onChange, target }) => {
   if (!target) return null;
 
   const selectedSort = SORT_OPTIONS.find((option) => option.value === value.sortBy) || SORT_OPTIONS[0];
+  const orderLabel = value.sortBy === 'name'
+    ? (value.direction === 'asc' ? 'A–Z' : 'Z–A')
+    : value.sortBy === 'size'
+      ? (value.direction === 'asc' ? 'Smallest first' : 'Largest first')
+      : value.sortBy === 'selected'
+        ? (value.direction === 'asc' ? 'Selected first' : 'Unselected first')
+        : (value.direction === 'asc' ? 'Oldest first' : 'Newest first');
   const menu = (
     <div className="gallery-organization" ref={rootRef}>
       <button
@@ -100,7 +107,7 @@ const GalleryOrganizationControl = ({ value, onChange, target }) => {
               className="organization-order"
               onClick={() => onChange({ ...value, direction: value.direction === 'asc' ? 'desc' : 'asc' })}
             >
-              {value.direction === 'asc' ? 'Oldest first ↑' : 'Newest first ↓'}
+              {orderLabel} {value.direction === 'asc' ? '↑' : '↓'}
             </button>
           </div>
           <button
