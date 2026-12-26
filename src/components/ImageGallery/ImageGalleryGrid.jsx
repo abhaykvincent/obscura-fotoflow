@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import Preview from '../../features/Preview/Preview';
@@ -10,9 +10,79 @@ import { setCoverPhotoInFirestore, setGalleryCoverPhotoInFirestore } from '../..
 import { getPhotoThumbnailUrl } from '../../utils/urlUtils';
 import { selectIsAuthenticated, selectUser } from '../../app/slices/authSlice';
 import { isPinValid } from '../../utils/pinUtils';
+import { runTemporalSegmentation } from '../../features/TimelineGallery/segmentation/temporalSegmentation';
+import { resolveCaptureTimestamp } from '../../features/TimelineGallery/segmentation/timestampUtils';
+import GalleryOrganizationControl from './GalleryOrganizationControl';
 
-// Extracted component for a single photo item in the grid.
-// This encapsulates the photo's display logic and its own state, like the options menu.
+const DEFAULT_ORGANIZATION = { sortBy: 'smart', groupBy: 'session', direction: 'asc' };
+
+const toMillis = (value) => {
+  if (value?.toDate) return value.toDate().getTime();
+  if (value instanceof Date) return value.getTime();
+  const parsed = typeof value === 'number' ? value : Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const getUploadTime = (photo) => toMillis(photo?.uploadedAt || photo?.createdAt || photo?.lastModified || photo?.updatedAt);
+const getCamera = (photo) => photo?.cameraModel || photo?.model || photo?.exif?.Model || photo?.metadata?.cameraModel || 'Unknown camera';
+const getFileType = (photo) => (photo?.name || '').split('.').pop()?.toUpperCase() || 'Unknown';
+
+const sortPhotos = (photos, organization) => {
+  const { sortBy, direction } = organization;
+  const multiplier = direction === 'desc' ? -1 : 1;
+  const indexed = photos.map((photo, index) => ({ photo, index }));
+  const captureTime = (photo) => resolveCaptureTimestamp(photo)?.timestamp ?? null;
+
+  indexed.sort((a, b) => {
+    let comparison = 0;
+    if (sortBy === 'name') comparison = String(a.photo?.name || '').localeCompare(String(b.photo?.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+    else if (sortBy === 'size') comparison = (Number(a.photo?.size || a.photo?.fileSize || 0) - Number(b.photo?.size || b.photo?.fileSize || 0));
+    else if (sortBy === 'selected') comparison = Number(a.photo?.status === 'selected') - Number(b.photo?.status === 'selected');
+    else if (sortBy === 'upload') comparison = getUploadTime(a.photo) - getUploadTime(b.photo);
+    else {
+      const aTime = captureTime(a.photo);
+      const bTime = captureTime(b.photo);
+      // Photos without EXIF capture time stay after timestamped photos in either direction.
+      if (aTime === null && bTime !== null) return 1;
+      if (bTime === null && aTime !== null) return -1;
+      comparison = (aTime ?? 0) - (bTime ?? 0);
+    }
+    return comparison === 0 ? a.index - b.index : comparison * multiplier;
+  });
+
+  return indexed.map(({ photo }) => photo);
+};
+
+const buildPhotoGroups = (photos, organization) => {
+  if (organization.groupBy === 'none') return [{ id: 'all', label: '', photos }];
+
+  if (organization.groupBy === 'session' && organization.sortBy === 'smart') {
+    const result = runTemporalSegmentation(photos, { timeGapMinutes: 30 });
+    const groups = result.segments.map((segment) => ({
+      id: segment.id,
+      label: new Date(segment.startTime).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+      photos: segment.photos,
+    }));
+    if (result.invalidPhotos.length) groups.push({ id: 'no-capture-time', label: 'Capture time unavailable', photos: result.invalidPhotos });
+    return groups;
+  }
+
+  const buckets = new Map();
+  photos.forEach((photo) => {
+    let label;
+    if (organization.groupBy === 'day') {
+      const timestamp = resolveCaptureTimestamp(photo)?.timestamp;
+      label = timestamp ? new Date(timestamp).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Capture date unavailable';
+    } else if (organization.groupBy === 'camera') label = getCamera(photo);
+    else label = getFileType(photo);
+
+    if (!buckets.has(label)) buckets.set(label, []);
+    buckets.get(label).push(photo);
+  });
+
+  return Array.from(buckets, ([label, groupedPhotos]) => ({ id: label, label, photos: groupedPhotos }));
+};
+
 const PhotoItem = React.memo(({ fileUrl, index, onImageClick, isArchived, projectId, collectionId }) => {
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
   const dispatch = useDispatch();
@@ -25,12 +95,11 @@ const PhotoItem = React.memo(({ fileUrl, index, onImageClick, isArchived, projec
   const isPhotographer = isAuthenticated && user?.studio?.domain === studioName;
   const isClientWithPIN = isPinValid(projectId);
   const collection = projects.find(p => p.id === projectId)?.collections.find(c => c.id === collectionId);
-  
   const canSelect = isPhotographer || (isClientWithPIN && collection?.selectionGallery === true);
 
   const handleMenuIconClick = (e) => {
-    e.stopPropagation(); // Prevent the onImageClick handler of the parent from firing.
-    setShowOptionsMenu(prev => !prev);
+    e.stopPropagation();
+    setShowOptionsMenu((prev) => !prev);
   };
 
   const handleDownload = (e) => {
@@ -40,7 +109,7 @@ const PhotoItem = React.memo(({ fileUrl, index, onImageClick, isArchived, projec
       return;
     }
     downloadImage(fileUrl.url, fileUrl.name);
-    setShowOptionsMenu(false); // Close menu after action
+    setShowOptionsMenu(false);
   };
 
   const handleFavoriteToggle = (e) => {
@@ -111,11 +180,7 @@ const PhotoItem = React.memo(({ fileUrl, index, onImageClick, isArchived, projec
           </div>
         </div>
       </div>
-      <div
-        className='photo'
-        style={{ backgroundImage: `url("${getPhotoThumbnailUrl(fileUrl)}")` }}
-        alt={`File ${index}`}
-      ></div>
+      <div className="photo" style={{ backgroundImage: `url("${getPhotoThumbnailUrl(fileUrl)}")` }} alt={`File ${index}`}></div>
     </div>
   );
 });
@@ -123,23 +188,26 @@ const PhotoItem = React.memo(({ fileUrl, index, onImageClick, isArchived, projec
 const ImageGalleryGrid = React.memo(({ projectId, collectionId, imageUrls, project }) => {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
+  const [organization, setOrganization] = useState(DEFAULT_ORGANIZATION);
+  const [organizationTarget, setOrganizationTarget] = useState(null);
   const containerRef = useRef(null);
 
   const isArchived = project?.storage?.status === 'archive';
+
+  useEffect(() => {
+    setOrganizationTarget(document.querySelector('.gallery-header-right'));
+  }, []);
+
+  const organizedPhotos = useMemo(() => sortPhotos(imageUrls || [], organization), [imageUrls, organization]);
+  const photoGroups = useMemo(() => buildPhotoGroups(organizedPhotos, organization), [organizedPhotos, organization]);
 
   const openPreview = (index) => {
     setPreviewIndex(index);
     setIsPreviewOpen(true);
   };
 
-  const closePreview = () => {
-    setIsPreviewOpen(false);
-  };
+  const closePreview = () => setIsPreviewOpen(false);
 
-  // Effect to toggle UI elements' visibility when preview opens/closes.
-  // Note: Direct DOM manipulation is an anti-pattern in React. A better approach
-  // is to use a global state (e.g., Redux or Context) to let components like
-  // Header and Sidebar manage their own visibility based on a shared state.
   useEffect(() => {
     const header = document.querySelector('.header');
     const sidebar = document.querySelector('.sidebar');
@@ -158,23 +226,11 @@ const ImageGalleryGrid = React.memo(({ projectId, collectionId, imageUrls, proje
     }
   }, [isPreviewOpen]);
 
-  // Effect to scroll the active image into view in the background grid
-  // as the user navigates through the preview.
   useEffect(() => {
-    const scrollToImage = () => {
-      const targetImage = containerRef.current?.querySelector(`[alt="File ${previewIndex}"]`);
-      if (targetImage) {
-        targetImage.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-          inline: 'nearest',
-        });
-      }
-    };
-    scrollToImage();
+    const targetImage = containerRef.current?.querySelector(`[data-photo-index="${previewIndex}"]`);
+    if (targetImage) targetImage.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   }, [previewIndex]);
 
-  // Effect to restore UI when using browser back/forward buttons.
   useEffect(() => {
     const updateDisplayStyles = () => {
       const header = document.querySelector('.header');
@@ -183,50 +239,54 @@ const ImageGalleryGrid = React.memo(({ projectId, collectionId, imageUrls, proje
       if (sidebar) sidebar.style.display = 'block';
       document.body.style.overflow = 'auto';
     };
-
     window.addEventListener('popstate', updateDisplayStyles);
-
-    // Cleanup the event listener on component unmount to prevent memory leaks.
-    return () => {
-      window.removeEventListener('popstate', updateDisplayStyles);
-    };
+    return () => window.removeEventListener('popstate', updateDisplayStyles);
   }, []);
 
   return (
     <>
+      {organizationTarget && (
+        <GalleryOrganizationControl value={organization} onChange={setOrganization} target={organizationTarget} />
+      )}
       {isPreviewOpen && (
         <Preview
-          images={imageUrls}
-          image={imageUrls[previewIndex]}
+          images={organizedPhotos}
+          image={organizedPhotos[previewIndex]}
           previewIndex={previewIndex}
           setPreviewIndex={setPreviewIndex}
-          imagesLength={imageUrls.length}
+          imagesLength={organizedPhotos.length}
           closePreview={closePreview}
           projectId={projectId}
           collectionId={collectionId}
           isArchived={isArchived}
         />
       )}
-
       <div className="gallary">
-        <div className="photos" ref={containerRef}>
-          {imageUrls.map((fileUrl, index) => (
-            <PhotoItem
-              key={fileUrl.url}
-              fileUrl={fileUrl}
-              index={index}
-              onImageClick={openPreview}
-              isArchived={isArchived}
-              projectId={projectId}
-              collectionId={collectionId}
-            />
-          ))}
-        </div>
+        {photoGroups.map((group) => (
+          <section className="gallery-organization-group" key={group.id}>
+            {group.label && <div className="gallery-organization-group-heading">{group.label}<span>{group.photos.length} photos</span></div>}
+            <div className="photos" ref={group.id === photoGroups[0]?.id ? containerRef : null}>
+              {group.photos.map((fileUrl) => {
+                const index = organizedPhotos.indexOf(fileUrl);
+                return (
+                  <div key={fileUrl.url} data-photo-index={index}>
+                    <PhotoItem
+                      fileUrl={fileUrl}
+                      index={index}
+                      onImageClick={openPreview}
+                      isArchived={isArchived}
+                      projectId={projectId}
+                      collectionId={collectionId}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </>
   );
 });
 
 export default ImageGalleryGrid;
-
-// Line Complexity  0.8 -> 
