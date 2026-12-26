@@ -738,3 +738,91 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+
+/* Unified project filter tabs */
+.projects .view-control {
+    height: auto;
+    min-height: 40px;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.projects .view-control .filter-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+}
+.projects .view-control .filter-tab-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid $gray6-accessible-dark;
+    border-radius: 10px;
+    background: linear-gradient(120deg, $dark-1 -80%, $dark-2 20%, $dark-2 60%, $dark-3 100%);
+    box-shadow: 2px 2px 4px rgba(0, 0, 0, .45);
+}
+.projects .view-control .filter-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 30px;
+    padding: 5px 12px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: $gray2-accessible-dark;
+    font: inherit;
+    font-size: .8rem;
+    line-height: 1.1rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+    &:hover {
+        background: $dark-2;
+        color: $gray-accessible-dark;
+    }
+    &.active {
+        border-color: $gray5-accessible-dark;
+        background: $dark-4;
+        color: $light-0;
+        box-shadow: 1px 1px 2px rgba(0, 0, 0, .55);
+    }
+    .status-signal {
+        width: 6px;
+        height: 6px;
+        flex: 0 0 6px;
+        border-radius: 50%;
+        &.live { background: $green-default-light; box-shadow: 0 0 7px rgba(0, 255, 0, .3); }
+        &.archive { background: $gray2-default-dark; }
+    }
+}
+.projects .view-control .view-type-controls {
+    flex: 0 0 auto;
+}
+@media only screen and (max-width: 768px) {
+    .projects .view-control {
+        align-items: stretch;
+        gap: 12px;
+    }
+    .projects .view-control .filter-controls {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 2px 1px 6px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .projects .view-control .filter-controls::-webkit-scrollbar { display: none; }
+    .projects .view-control .filter-tab-group { flex: 0 0 auto; }
+    .projects .view-control .view-type-controls {
+        display: flex !important;
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
