@@ -103,3 +103,26 @@
   .gallery-organization .organization-trigger-label { max-width: 105px; overflow: hidden; text-overflow: ellipsis; }
   .gallery-organization .gallery-organization-menu { position: fixed; top: auto; right: 12px; bottom: 12px; width: calc(100vw - 24px); max-height: min(72vh, 560px); border-radius: 16px; }
 }
+
+.gallery-organization-group {
+  .gallery-organization-group-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0 12px;
+    padding: 0 4px;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--text-color, inherit);
+
+    span {
+      font-size: 11px;
+      font-weight: 400;
+      opacity: .55;
+      white-space: nowrap;
+    }
+  }
+
+  &:first-child .gallery-organization-group-heading { margin-top: 8px; }
+}
