@@ -1103,3 +1103,85 @@ border: 0px solid #535353;
     }
   }
 }
+
+// ---- Calm, responsive Radix menu motion (Linear-inspired) ----
+// Keep the menu close to its trigger: quick, subtle movement with no bounce.
+@keyframes menuEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes menuExit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.99);
+  }
+}
+
+.dropdown-menu-content {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, top right);
+  will-change: opacity, transform;
+
+  &[data-state='open'] {
+    animation: menuEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  &[data-state='closed'] {
+    animation: menuExit 100ms cubic-bezier(0.4, 0, 1, 1);
+  }
+}
+
+.dropdown-menu-item {
+  transform: translateX(0);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease,
+    transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  &:hover,
+  &[data-highlighted] {
+    transform: translateX(2px);
+  }
+
+  .icon-show {
+    transition: opacity 120ms ease, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  &:hover .icon-show,
+  &[data-highlighted] .icon-show {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+// Give icon-only menu triggers a quiet, immediate open/close response.
+button[aria-haspopup='menu'] {
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+
+  &[data-state='open'] {
+    background-color: $dark-3;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdown-menu-content,
+  .dropdown-menu-item,
+  .dropdown-menu-item .icon-show,
+  button[aria-haspopup='menu'] {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
