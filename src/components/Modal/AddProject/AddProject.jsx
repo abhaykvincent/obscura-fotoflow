@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import confetti from 'canvas-confetti';
 // Redux
 import { showAlert } from '../../../app/slices/alertSlice';
 import { addProject, createSubProject, selectProjects } from '../../../app/slices/projectsSlice';
@@ -94,12 +93,11 @@ function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
     const domain = currentStudio.domain;
     dispatch(showLoading({
       context:`Creating ${projectData.type} project`,
-      subcontext:`${projectData.name} `,
-      celebration: false
+      subcontext:`${projectData.name} `
     }));
     onClose();
 
-    await new Promise(resolve => setTimeout(resolve, 1100)); // Wait for animation
+    await new Promise(resolve => setTimeout(resolve, 1100));
 
     const projectType = isSubProject ? "Sub-Project" : "Project";
     const action = isSubProject && parentProjectId
@@ -113,21 +111,19 @@ function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
         if (isFirstProject) trackEvent('first_project_created', { project_type: projectData.type });
       }
 
-      dispatch(setLoadingContext({ 
-        context: `${projectType} created successfully!`, 
-        subcontext: "",
-        celebration: isFirstProject
+      dispatch(setLoadingContext({
+        context: `${projectType} created successfully!`,
+        subcontext: ""
       }));
-      
-      const successDelay = isFirstProject ? 3500 : 1000;
-      await new Promise(resolve => setTimeout(resolve, successDelay)); // Stay on page for celebration or a second
+
+      await new Promise(resolve => setTimeout(resolve, 1000));
 
       dispatchNotification(payload, user);
       dispatch(showAlert({ type: "success", message: `${projectType} created successfully!` }));
 
       const { id, subProjectId } = payload;
       const navigateTo = isSubProject ? `${parentProjectId}/sub-project/${subProjectId}` : id;
-      console.log(`/${domain}/project/${navigateTo}`)
+      console.log(`/${domain}/project/${navigateTo}`);
 
       dispatch(hideLoading());
       navigate(`/${domain}/project/${navigateTo}`);
@@ -190,7 +186,7 @@ function AddProjectModal({ isSubProject = false, parentProjectId = null }) {
                 projectData={projectData}
                 errors={errors}
                 handleInputChange={handleInputChange}
-                handleSubmit={handleSubmit} // Pass handleSubmit
+                handleSubmit={handleSubmit}
                 nameInputRef={nameInputRef}
                 name2InputRef={name2InputRef}
               />
