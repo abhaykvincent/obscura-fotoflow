@@ -1,8 +1,9 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
 import './LoadingScreen.scss';
 
 const LoadingScreen = () => {
-    const { show, context, subcontext } = require('react-redux').useSelector((state) => state.loading);
+    const { show, context, subcontext } = useSelector((state) => state.loading);
 
     if (!show) {
         return null;
