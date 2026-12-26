@@ -44,15 +44,6 @@
     height: 8px*5;
     .control-wrap{
         position: relative;
-        &.view-type-controls .label{
-            text-align: right;;
-            left: -6px;
-            &.mini-icons{
-                &.view{
-                    
-                }
-            }
-        }
         .label{
             position: absolute;
             width:100%;
@@ -577,7 +568,7 @@
             position: relative;
             top: 0;
             left: 0;
-            margin-bottom: 8px;
+            margin-bottom: 4px;
         }
     }
 }
@@ -628,7 +619,6 @@
     gap: 8px;
     flex-wrap: wrap;
     .label {
-        position: static;
         width: auto;
         opacity: 1;
         animation: none;
@@ -717,7 +707,7 @@
         justify-content: flex-start;
         align-items: center;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 0px;
         overflow: visible;
         .label { display: block; margin: 0; }
         .controls { width: auto; flex: 0 0 auto; }
