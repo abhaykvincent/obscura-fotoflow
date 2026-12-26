@@ -62,7 +62,7 @@ const buildPhotoGroups = (photos, organization) => {
     const groups = orderedSegments.map((segment) => ({
       id: segment.id,
       label: new Date(segment.startTime).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-      photos: segment.photos,
+      photos: organization.direction === 'desc' ? [...segment.photos].reverse() : segment.photos,
     }));
     if (result.invalidPhotos.length) groups.push({ id: 'no-capture-time', label: 'Capture time unavailable', photos: result.invalidPhotos });
     return groups;
@@ -267,7 +267,7 @@ const ImageGalleryGrid = React.memo(({ projectId, collectionId, imageUrls, proje
         {photoGroups.map((group) => (
           <section className="gallery-organization-group" key={group.id}>
             {group.label && <div className="gallery-organization-group-heading">{group.label}<span>{group.photos.length} photos</span></div>}
-            <div className="photos" ref={group.id === photoGroups[0]?.id ? containerRef : null}>
+            <div className="photos">
               {group.photos.map((fileUrl) => {
                 const index = organizedPhotos.indexOf(fileUrl);
                 return (
