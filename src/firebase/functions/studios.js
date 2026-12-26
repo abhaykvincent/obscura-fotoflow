@@ -6,7 +6,7 @@ import { collection, doc, getDocs, getDoc, setDoc, updateDoc, query, where } fro
 
 import { generateRandomString } from "../../utils/stringUtils";
 import { bytesToMB, BYTES_PER_MB } from "../../utils/storageUnits";
-import { isProduction } from "../../analytics/utils";
+import { isProduction, trackEvent } from "../../analytics/utils";
 import { createInvoice } from "./subscription";
 import { restoreProjectFromArchive } from "./project-firestore";
 
@@ -160,6 +160,7 @@ export const createStudio = async (studioData,user) => {
     try {
         await setDoc(studioRef, studioDoc);
         await setDoc(subscriptionRef, subscriptionDoc);
+        trackEvent('studio_profile_completed', { completion_percent_bucket: 'complete' });
         console.log(`Studio '${studioDoc.name}', subscription '${subscriptionDoc.id}', and invoice '${invoiceId}' created successfully.`);
         return { 
             studio: studioDoc, 
@@ -281,6 +282,10 @@ export const updateStudio = async (studioId, updates) => {
             'metadata.updatedAt': new Date().toISOString(),
         };
         await updateDoc(studioRef, updateData);
+        const billingStatus = updates?.billing?.status;
+        if (billingStatus === 'cancelled' || billingStatus === 'canceled') {
+            trackEvent('subscription_cancelled', { plan_id: 'current', tenure_bucket: 'unknown' });
+        }
         console.log(`Studio ${studioId} updated successfully with:`, updates);
         return true;
     } catch (error) {

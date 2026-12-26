@@ -72,7 +72,6 @@ function DashboardProjects({project, setSelectedEventId}){
                 dispatch(showAlert({ type: 'success', message: 'Selection reset allowed!' }));
                 dispatch(openModal('shareGallery'));
               }}>Accept</div>
-              <div className="button primary small" onClick={() => dispatch(openModal('shareGallery'))}>Share</div>
             </div>
           </div>
         </div>

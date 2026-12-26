@@ -157,6 +157,7 @@ function Onboarding() {
       // Handle Errors here.
       console.log(error)
       trackEvent('google_auth_failed')
+      trackEvent('login_failed', { method: 'google', error_category: 'authentication' })
       // The AuthCredential type that was used.
       const credential = GoogleAuthProvider.credentialFromError(error);
       // ...

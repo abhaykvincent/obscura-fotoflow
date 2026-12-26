@@ -4,59 +4,67 @@ import confetti from 'canvas-confetti';
 import { closeModalWithAnimation, openModal, selectModal } from '../../app/slices/modalSlice';
 import { useModalFocus } from '../../hooks/modalInputFocus';
 import { selectUploadList } from '../../app/slices/uploadSlice';
-import { selectProjects } from '../../app/slices/projectsSlice';
 import checkmark from '../../assets/img/icons/checkmark.svg';
 
 import './UploadCompleted.scss';
+
+const UPLOAD_CELEBRATION_KEY = 'fotoflow:completed-upload-celebrations:v1';
+const MAX_UPLOAD_CELEBRATIONS = 2;
 
 function UploadCompletedModal({ project, collectionName }) {
   const dispatch = useDispatch();
   const visible = useSelector(selectModal);
   const uploadList = useSelector(selectUploadList);
-  const projects = useSelector(selectProjects);
   const [uploadedCount, setUploadedCount] = useState(0);
+  const [shouldShowConfetti, setShouldShowConfetti] = useState(false);
   const confettiCanvasRef = useRef(null);
-  const hasCelebratedRef = useRef(false);
-
-  // Determine if this is the first project overall AND the first upload in this project
-  const isFirstProjectOverall = projects.length === 1;
-  const isFirstUploadInThisProject = project && project.uploadedFilesCount === uploadedCount && uploadedCount > 0;
-  
-  const shouldShowConfetti = isFirstProjectOverall && isFirstUploadInThisProject;
+  const hasCountedCompletionRef = useRef(false);
 
   useEffect(() => {
     if (visible.uploadCompleted) {
-      const count = Object.values(uploadList).filter(file => file.status === 'uploaded' || file.state === 'completed').length;
-      if (count > 0) {
-        setUploadedCount(count);
+      const count = Object.values(uploadList).filter(
+        file => file.status === 'uploaded' || file.state === 'completed'
+      ).length;
+      setUploadedCount(count);
+
+      if (count > 0 && !hasCountedCompletionRef.current) {
+        hasCountedCompletionRef.current = true;
+
+        try {
+          const completedCelebrations = Number(localStorage.getItem(UPLOAD_CELEBRATION_KEY) || 0);
+          if (completedCelebrations < MAX_UPLOAD_CELEBRATIONS) {
+            localStorage.setItem(UPLOAD_CELEBRATION_KEY, String(completedCelebrations + 1));
+            setShouldShowConfetti(true);
+          } else {
+            setShouldShowConfetti(false);
+          }
+        } catch (error) {
+          // If browser storage is unavailable, keep the upload experience free of repeated celebrations.
+          setShouldShowConfetti(false);
+        }
       }
     } else {
-      // Reset count when modal is fully closed/not visible
       setUploadedCount(0);
-      hasCelebratedRef.current = false;
+      setShouldShowConfetti(false);
+      hasCountedCompletionRef.current = false;
     }
   }, [visible.uploadCompleted, uploadList]);
 
   useEffect(() => {
-    if (visible.uploadCompleted && shouldShowConfetti && !hasCelebratedRef.current && confettiCanvasRef.current) {
-      handleConfetti();
-      hasCelebratedRef.current = true;
+    if (visible.uploadCompleted && shouldShowConfetti && confettiCanvasRef.current) {
+      const myConfetti = confetti.create(confettiCanvasRef.current, {
+        resize: true,
+        useWorker: true
+      });
+
+      myConfetti({
+        particleCount: 150,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#54a134', '#66b346', '#336c1b', '#ffffff']
+      });
     }
   }, [visible.uploadCompleted, shouldShowConfetti]);
-
-  const handleConfetti = () => {
-    const myConfetti = confetti.create(confettiCanvasRef.current, {
-      resize: true,
-      useWorker: true
-    });
-    
-    myConfetti({
-      particleCount: 150,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#54a134', '#66b346', '#336c1b', '#ffffff']
-    });
-  };
 
   const onClose = () => dispatch(closeModalWithAnimation('uploadCompleted'));
 
@@ -119,10 +127,10 @@ function UploadCompletedModal({ project, collectionName }) {
             Close
           </div>
           <label htmlFor="fileInput" className="button primary outline icon upload" onClick={onClose}>
-            Upload 
+            Upload
           </label>
           <div className="button primary " onClick={handleShare}>
-            Share 
+            Share
           </div>
         </div>
       </div>

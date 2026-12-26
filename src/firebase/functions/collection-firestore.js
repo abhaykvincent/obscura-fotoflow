@@ -228,6 +228,11 @@ export const updateCollectionStatusByCollectionIdInFirestore = async (domain, pr
         });
 
         await updateDoc(projectRef, { collections: updatedCollections });
+        if (previousCollection?.status !== status) {
+            trackEvent('collection_visibility_changed', {
+                visibility: status === 'visible' ? 'visible' : status === 'hide' ? 'hidden' : 'other',
+            });
+        }
         if (status === 'visible' && previousCollection?.status !== 'visible') {
             trackEvent('gallery_published', { gallery_type: 'photo_collection' });
         }

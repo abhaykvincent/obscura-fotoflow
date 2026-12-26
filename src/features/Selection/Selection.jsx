@@ -628,6 +628,9 @@ export default function Selection() {
         dispatch(showAlert({ type: 'info', message: msg }));
         refreshGallery();
       } else {
+        if (!isCurrentlySelected) {
+          trackEvent('photo_selected', { selection_batch_bucket: 'single' });
+        }
         saveProgress({ selectionGalleryId: effectiveGalleryId, collectionId: currentCollectionId, page, categoryId: activeCategoryId });
         // Limit-reached analytics hint
         const after = selectedIds.length + (isCurrentlySelected ? -1 : 1);

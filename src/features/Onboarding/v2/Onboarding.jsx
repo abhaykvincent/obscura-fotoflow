@@ -109,6 +109,7 @@ function Onboarding() {
             analytics.setUserId(loginUser.email);
         } catch (error) {
             trackEvent('google_auth_failed');
+            trackEvent('login_failed', { method: 'google', error_category: 'authentication' });
             console.error(error);
         }
     };

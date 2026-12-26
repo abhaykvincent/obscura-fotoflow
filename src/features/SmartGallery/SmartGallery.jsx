@@ -212,6 +212,8 @@ export default function SmartGallery() {
       return;
     }
 
+    trackEvent('gallery_download_started', { download_type: 'bulk_zip' });
+    trackEvent('feature_used', { feature_name: 'gallery_bulk_download', user_type: 'Client' });
     setIsDownloading(true);
     const zip = new JSZip();
     let totalFiles = 0;
