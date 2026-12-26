@@ -56,15 +56,28 @@ const sortPhotos = (photos, organization) => {
 const buildPhotoGroups = (photos, organization) => {
   if (organization.groupBy === 'none') return [{ id: 'all', label: '', photos }];
 
-  if (organization.groupBy === 'session' && ['smart', 'capture'].includes(organization.sortBy)) {
+  if (organization.groupBy === 'session') {
     const result = runTemporalSegmentation(photos, { timeGapMinutes: 30 });
     const orderedSegments = organization.direction === 'desc' ? [...result.segments].reverse() : result.segments;
-    const groups = orderedSegments.map((segment) => ({
-      id: segment.id,
-      label: new Date(segment.startTime).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-      photos: organization.direction === 'desc' ? [...segment.photos].reverse() : segment.photos,
-    }));
-    if (result.invalidPhotos.length) groups.push({ id: 'no-capture-time', label: 'Capture time unavailable', photos: result.invalidPhotos });
+    const groups = orderedSegments.map((segment) => {
+      const sessionPhotos = ['smart', 'capture'].includes(organization.sortBy)
+        ? segment.photos
+        : sortPhotos(segment.photos, organization);
+      return {
+        id: segment.id,
+        label: new Date(segment.startTime).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+        photos: organization.direction === 'desc' && ['smart', 'capture'].includes(organization.sortBy)
+          ? [...sessionPhotos].reverse()
+          : sessionPhotos,
+      };
+    });
+    if (result.invalidPhotos.length) {
+      groups.push({
+        id: 'no-capture-time',
+        label: 'Capture time unavailable',
+        photos: sortPhotos(result.invalidPhotos, organization),
+      });
+    }
     return groups;
   }
 
@@ -75,7 +88,6 @@ const buildPhotoGroups = (photos, organization) => {
       const timestamp = resolveCaptureTimestamp(photo)?.timestamp;
       label = timestamp ? new Date(timestamp).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Capture date unavailable';
     } else if (organization.groupBy === 'camera') label = getCamera(photo);
-    else if (organization.groupBy === 'session') label = 'Capture time unavailable';
     else label = getFileType(photo);
 
     if (!buckets.has(label)) buckets.set(label, []);
