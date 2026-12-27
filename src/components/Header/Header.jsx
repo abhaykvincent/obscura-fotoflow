@@ -18,14 +18,38 @@ const Header = () => {
   const handleHamburger = ()=>{
     setHamburgerActive(!hamburgerActive)
   }
-  
+
   useEffect(() => {
-    if(hamburgerActive){
-      document.getElementsByClassName('sidebar')[0].classList.remove('hide')
-    }else{
-      document.getElementsByClassName('sidebar')[0].classList.add('hide')
+    const sidebar = document.querySelector('.sidebar');
+    if (hamburgerActive) {
+      sidebar?.classList.remove('hide');
+    } else {
+      sidebar?.classList.add('hide');
     }
+
+    const isMobile = window.matchMedia('(max-width: 720px)').matches;
+    if (!hamburgerActive || !isMobile) return undefined;
+
+    // Keep the page behind the drawer stationary without losing its prior
+    // overflow setting (which may be managed by another overlay).
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setHamburgerActive(false);
+    };
+    const closeFromSidebar = () => setHamburgerActive(false);
+
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('fotoflow:close-sidebar', closeFromSidebar);
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('fotoflow:close-sidebar', closeFromSidebar);
+    };
   }, [hamburgerActive]);
+
   const handleSearchInputChange = (e) => {
     setSearchQuery(e.target.value);
   };  const location = useLocation();
@@ -45,7 +69,6 @@ const Header = () => {
         onClick={handleHamburger}
         >
           {
-            
             <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 24 24" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg">
               <path fill="none" d="M0 0h24v24H0V0z"></path>
              { hamburgerActive?
@@ -53,8 +76,6 @@ const Header = () => {
               <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"></path>}
             </svg>
           }
-          
-
         </div>
       )}
     </header>
