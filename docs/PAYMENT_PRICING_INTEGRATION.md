@@ -293,3 +293,16 @@ Before live billing:
 | [#31 — Canonical pricing catalogue and three billing cycles](https://github.com/abhaykvincent/obscura-fotoflow/pull/31) | `feat/pricing-catalogue-frontend` from `develop-alpha` | PR1 frontend catalogue, billing-cycle UI, tax display and tests | Draft |
 
 **PR1 validation note:** source changes and Jest coverage have been committed to the PR branch. Build and test execution still need to be run in a repository environment before the draft can be marked ready for review. PR1 deliberately does not connect live Razorpay checkout or mutate subscription records.
+
+
+### PR2 — Server-side Pricing Catalogue Foundation
+
+[PR #32](https://github.com/abhaykvincent/obscura-fotoflow/pull/32) — `feat/server-pricing-catalogue` → `session/206` (draft)
+
+- Adds a versioned server-side catalogue, canonical plan IDs and legacy aliases.
+- Uses integer paise for prices and bytes for storage.
+- Adds a read-only Firebase callable for the public catalogue.
+- Adds server-side GST breakdown logic and Node built-in tests.
+- Does not create Razorpay payments or mutate subscription, invoice or studio records.
+- Checkout remains disabled; client-side subscription mutation and Firestore rule hardening remain later prerequisites.
+- Run `cd functions && npm run test:billing` and emulator validation before review.
