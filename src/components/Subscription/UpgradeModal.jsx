@@ -1,18 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { addBudget, addPayment } from '../../app/slices/projectsSlice';
-import { showAlert } from '../../app/slices/alertSlice';
+import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { closeModal, closeModalWithAnimation, selectModal } from '../../app/slices/modalSlice';
-import { formatDecimal } from '../../utils/stringUtils';
-import { selectDomain } from '../../app/slices/authSlice';
+import { closeModalWithAnimation, selectModal } from '../../app/slices/modalSlice';
 import { useModalFocus } from '../../hooks/modalInputFocus';
 import { initialPlans, BILLING_CYCLES } from '../../data/plans';
 import PlanCard from './PlanCard';
-import { retrieveLimitContext, storeLimitContext } from '../../utils/localStorageUtills';
+import { retrieveLimitContext } from '../../utils/localStorageUtills';
 
 export default function UpgradeModal({ project, context }) {
   const dispatch = useDispatch();
-  const domain = useSelector(selectDomain);
   const visible = useSelector(selectModal);
   const onClose = () => dispatch(closeModalWithAnimation('upgrade'));
   const modalRef = useModalFocus(visible.upgrade);
