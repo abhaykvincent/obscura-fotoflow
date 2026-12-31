@@ -177,7 +177,6 @@ Separate four concerns:
 2. **Custom offers:** manually negotiated studio-specific terms, with explicit scope and expiry.
 3. **Subscription operations:** view state, period, plan, customer and provider references; audited manual corrections.
 4. **Payment operations:** payments, refunds, disputes, webhook failures and reconciliation.
-
 Admin changes require authorization, audit history and validation. Public prices should be versioned and effective-dated. Avoid mutating historical invoice snapshots.
 
 ## 11. Delivery plan — PR sequence
@@ -324,3 +323,33 @@ Before live billing:
 **Important boundary:** this PR is secure payment preparation only. It is not checkout, payment confirmation, subscription activation or entitlement enforcement. Razorpay remains disabled.
 
 **Validation:** run `cd functions && npm run test:billing`, then Functions emulator tests. Confirm Firestore rules do not grant clients write access to `billingOperations`; Admin SDK writes bypass rules, but client access should remain denied. Validate the deployed studio ownership field before production rollout.
+
+### PR4 — Razorpay Subscription Webhook Security Foundation
+
+**Branch:** `feat/razorpay-subscription-infrastructure`, stacked on `feat/authenticated-billing-preparation` (PR #33).
+
+**Implementation in this PR**
+- Adds isolated HMAC-SHA256 utilities for Razorpay subscription checkout signatures and webhook signatures.
+- Subscription checkout signature verification uses Razorpay's documented `payment_id|subscription_id` payload order. The subscription ID must be loaded from the server-side billing operation; a client-supplied ID is not authoritative.
+- Adds a Firebase HTTPS webhook endpoint using the exact `req.rawBody` bytes and the `X-Razorpay-Signature` header.
+- Requires `X-Razorpay-Event-Id`; stores a minimal event summary and raw-body hash in `razorpayWebhookEvents/{eventId}`.
+- Uses a Firestore transaction to make event intake idempotent. Duplicate event IDs are acknowledged without creating another record.
+- Restricts client read/write access to `razorpayWebhookEvents`, including the overlapping catch-all rule.
+- Adds Node tests for subscription signature ordering, constant-time comparison, raw-body webhook validation, event-ID validation and payload summarisation.
+
+**Secrets**
+- Configure Firebase Functions secret `RAZORPAY_WEBHOOK_SECRET` before deploying the webhook function.
+- Never place the webhook secret in frontend configuration or source control.
+
+**Important boundary**
+- This is a verified webhook intake and event-ledger foundation only.
+- It does not create Razorpay plans or subscriptions, open Checkout, confirm a captured payment, activate subscriptions, issue invoices or grant entitlements.
+- The canonical catalogue still has `checkoutEnabled: false`; no live payment path is enabled.
+- Event records enter `processingStatus: received`. A later lifecycle processor must implement verified, idempotent state transitions and safe handling of out-of-order events.
+- The recurring billing term count, tax treatment in Razorpay plan amounts, mandate behaviour and provider plan-ID provisioning still require explicit decisions and sandbox validation.
+
+**Validation**
+- Run `cd functions && npm run test:billing`.
+- Run Functions and Firestore Emulator tests, including duplicate event delivery and invalid signatures.
+- Configure a Razorpay test-mode webhook and confirm raw-body verification.
+- No tests or emulator checks were executed during this GitHub editing session.
