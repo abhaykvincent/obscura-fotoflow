@@ -283,3 +283,13 @@ Before live billing:
 | Razorpay recurring capability | Confirm exact account/API support | Open |
 
 **Release rule:** this specification does not authorize live billing. Do not enable production payments until commercial, tax, security, entitlement, migration and end-to-end checks are complete.
+
+
+## 15. GitHub execution tracking
+
+| PR | Branch | Scope | Status |
+|---|---|---|---|
+| [#30 — Pricing and payment integration specification](https://github.com/abhaykvincent/obscura-fotoflow/pull/30) | `docs/payment-pricing-integration` | This specification, current-state audit and PR0–PR6 plan | Open |
+| [#31 — Canonical pricing catalogue and three billing cycles](https://github.com/abhaykvincent/obscura-fotoflow/pull/31) | `feat/pricing-catalogue-frontend` from `develop-alpha` | PR1 frontend catalogue, billing-cycle UI, tax display and tests | Draft |
+
+**PR1 validation note:** source changes and Jest coverage have been committed to the PR branch. Build and test execution still need to be run in a repository environment before the draft can be marked ready for review. PR1 deliberately does not connect live Razorpay checkout or mutate subscription records.
