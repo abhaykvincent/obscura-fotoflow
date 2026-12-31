@@ -306,3 +306,21 @@ Before live billing:
 - Does not create Razorpay payments or mutate subscription, invoice or studio records.
 - Checkout remains disabled; client-side subscription mutation and Firestore rule hardening remain later prerequisites.
 - Run `cd functions && npm run test:billing` and emulator validation before review.
+
+
+### PR3 — Authenticated Billing Operations & Secure Payment Preparation
+
+**Branch:** `feat/authenticated-billing-preparation` from `session/206`.
+
+- Adds `prepareBillingOperation`, a Firebase callable that requires an authenticated Firebase user.
+- Authorizes the recorded `studios/{studioId}.ownerId` only. Team roles are deliberately not inferred until the repository's membership model is formally verified.
+- Accepts only `studioId`, `planId`, `billingCycle` and a client-generated `idempotencyKey`; rejects client-supplied prices, tax, entitlements and provider fields.
+- Resolves price and GST from the PR2 server catalogue and persists an immutable price snapshot in `billingOperations/{operationId}`.
+- Scopes idempotency to the authenticated UID + studio + idempotency key. Reusing a key with a different plan/cycle is rejected.
+- Creates a short-lived `quote_only` operation (15-minute expiry). The catalogue currently has checkout disabled, so the callable does not create a Razorpay order or subscription.
+- Does not write subscription, invoice, studio billing or entitlement documents.
+- Adds unit tests for input allowlisting, malformed requests, idempotency scoping and owner authorization.
+
+**Important boundary:** this PR is secure payment preparation only. It is not checkout, payment confirmation, subscription activation or entitlement enforcement. Razorpay remains disabled.
+
+**Validation:** run `cd functions && npm run test:billing`, then Functions emulator tests. Confirm Firestore rules do not grant clients write access to `billingOperations`; Admin SDK writes bypass rules, but client access should remain denied. Validate the deployed studio ownership field before production rollout.

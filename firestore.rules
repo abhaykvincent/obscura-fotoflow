@@ -165,9 +165,17 @@ service cloud.firestore {
       allow update, delete: if isSignedIn();
     }
 
-    // Authenticated app data by default.
+    // Billing preparation records are server-only. Admin SDK callable writes
+    // bypass rules; clients must not read, create, update or delete these docs.
+    match /billingOperations/{operationId} {
+      allow read, write: if false;
+    }
+
+    // Authenticated app data by default. Keep server-only billing operations
+    // excluded because overlapping Firestore matches are OR-combined.
     match /{document=**} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isSignedIn()
+        && document.segments()[0] != 'billingOperations';
     }
   }
 }

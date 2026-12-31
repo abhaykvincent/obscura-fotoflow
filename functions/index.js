@@ -1,5 +1,6 @@
-const { onRequest, onCall } = require("firebase-functions/v2/https");
-const { getPublicPricingCatalogue } = require("./billing/catalogue");
+const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
+const { getPublicPricingCatalogue, calculatePriceBreakdown, findPlan } = require("./billing/catalogue");
+const { validateBillingPreparationInput, getBillingOperationId, isStudioOwner } = require("./billing/operations");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require('firebase-admin');
 const fs = require('fs');
@@ -509,4 +510,122 @@ exports.getPublicPricingCatalogue = onCall({
   cors: true,
 }, async () => {
   return getPublicPricingCatalogue();
+});
+
+
+// Authenticated billing preparation. This creates a quote-only operation record;
+// it does not create a Razorpay order, invoice, subscription, or entitlement.
+exports.prepareBillingOperation = onCall({
+  cors: true,
+}, async (request) => {
+  if (!request.auth || !request.auth.uid) {
+    throw new HttpsError('unauthenticated', 'Sign in to prepare billing.');
+  }
+
+  let input;
+  try {
+    input = validateBillingPreparationInput(request.data);
+  } catch (error) {
+    throw new HttpsError('invalid-argument', error.message);
+  }
+
+  const { uid } = request.auth;
+  const plan = findPlan(input.planId);
+  if (!plan || plan.type !== 'paid') {
+    throw new HttpsError('failed-precondition', 'Select a supported paid plan.');
+  }
+
+  let price;
+  try {
+    price = calculatePriceBreakdown(plan.id, input.billingCycle);
+  } catch (error) {
+    throw new HttpsError('invalid-argument', error.message);
+  }
+
+  if (price.requiresCommercialApproval) {
+    throw new HttpsError('failed-precondition', 'This plan requires commercial approval.');
+  }
+
+  const db = admin.firestore();
+  const operationId = getBillingOperationId(uid, input.studioId, input.idempotencyKey);
+  const operationRef = db.collection('billingOperations').doc(operationId);
+  const studioRef = db.collection('studios').doc(input.studioId);
+  const now = Date.now();
+
+  try {
+    const result = await db.runTransaction(async (transaction) => {
+      const [studioSnapshot, operationSnapshot] = await Promise.all([
+        transaction.get(studioRef),
+        transaction.get(operationRef),
+      ]);
+
+      if (!studioSnapshot.exists) {
+        throw new HttpsError('not-found', 'Studio not found.');
+      }
+
+      const studio = studioSnapshot.data();
+      if (!isStudioOwner(studio, uid)) {
+        throw new HttpsError('permission-denied', 'Only the studio owner can prepare billing.');
+      }
+
+      const studioStatus = String(studio.status || 'active').toLowerCase();
+      if (['inactive', 'suspended'].includes(studioStatus)) {
+        throw new HttpsError('failed-precondition', 'Billing is unavailable for this studio.');
+      }
+
+      if (operationSnapshot.exists) {
+        const existing = operationSnapshot.data();
+        if (
+          existing.planId !== plan.id ||
+          existing.billingCycle !== input.billingCycle
+        ) {
+          throw new HttpsError('already-exists', 'This idempotency key was used for a different billing request.');
+        }
+        return existing;
+      }
+
+      const operation = {
+        schemaVersion: 1,
+        operationId,
+        studioId: input.studioId,
+        userId: uid,
+        planId: price.planId,
+        billingCycle: price.billingCycle,
+        catalogueVersion: price.catalogueVersion,
+        price: {
+          currency: price.currency,
+          amountPaise: price.amountPaise,
+          taxRateBps: price.taxRateBps,
+          taxPaise: price.taxPaise,
+          totalPaise: price.totalPaise,
+          intervalMonths: price.intervalMonths,
+        },
+        status: 'quote_only',
+        checkoutEnabled: false,
+        provider: null,
+        providerOrderId: null,
+        providerSubscriptionId: null,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        expiresAt: admin.firestore.Timestamp.fromMillis(now + 15 * 60 * 1000),
+      };
+
+      transaction.create(operationRef, operation);
+      return operation;
+    });
+
+    return {
+      operationId: result.operationId,
+      studioId: result.studioId,
+      planId: result.planId,
+      billingCycle: result.billingCycle,
+      price: result.price,
+      status: result.status,
+      checkoutEnabled: false,
+      message: 'Billing quote prepared. Payment checkout is not enabled yet.',
+    };
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    console.error('[prepareBillingOperation] Failed to prepare billing operation:', error);
+    throw new HttpsError('internal', 'Unable to prepare billing. Please try again.');
+  }
 });
