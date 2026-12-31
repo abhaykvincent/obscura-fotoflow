@@ -1230,3 +1230,24 @@ span.iconic-gradient{
   line-height: 1.5;
   text-align: center;
 }
+
+
+.modal.upgrade.island .upgrade-billing-cycle {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 20px;
+}
+.modal.upgrade.island .upgrade-billing-cycle button {
+  border: 1px solid $gray5-default-dark;
+  border-radius: 18px;
+  background: transparent;
+  color: $gray3-accessible-dark;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.modal.upgrade.island .upgrade-billing-cycle button.selected {
+  border-color: $green-default-light;
+  color: $green-accessible-light;
+  background: rgba(84, 161, 52, 0.16);
+}
