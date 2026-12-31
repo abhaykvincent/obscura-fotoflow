@@ -1,162 +1,105 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { formatStorage } from '../../utils/stringUtils';
-import { selectUserStudio } from '../../app/slices/authSlice';
 import { selectStudio } from '../../app/slices/studioSlice';
-import { changeSubscriptionPlan } from '../../firebase/functions/subscription';
-import { getDaysFromNow } from '../../utils/dateUtils';
-import RazorpayButton from './RazorpayButton';
+import { formatStorage } from '../../utils/stringUtils';
+import {
+  formatINR,
+  getBillingPriceDetails,
+} from '../../data/plans';
 
-export default function PlanCard({plan, defaultPlan, defaultStorage, onStorageChange, billingCycle, showPaidFeatures, setShowPaidFeatures }) {
-  const defaultStudio = useSelector(selectUserStudio);
+const LEGACY_PLAN_ALIASES = {
+  free: ['free', 'core'],
+  freelancer: ['freelancer'],
+  studio: ['studio'],
+  enterprise: ['enterprise', 'company'],
+};
+
+export default function PlanCard({
+  plan,
+  billingCycle = 'monthly',
+  showPaidFeatures,
+  setShowPaidFeatures,
+}) {
   const studio = useSelector(selectStudio);
   const [localShowAllFeatures, setLocalShowAllFeatures] = useState(false);
+  const showAllFeatures = plan.type === 'paid' && showPaidFeatures !== undefined
+    ? showPaidFeatures
+    : localShowAllFeatures;
 
-  const isPaidPlan = ['freelancer', 'studio'].includes(plan.name.toLowerCase());
-  const shouldUseShared = isPaidPlan && showPaidFeatures !== undefined && setShowPaidFeatures !== undefined;
-
-  const showAllFeatures = shouldUseShared ? showPaidFeatures : localShowAllFeatures;
+  const aliases = LEGACY_PLAN_ALIASES[plan.id] || [plan.id];
+  const subscriptionId = (studio?.subscriptionId || '').toLowerCase();
+  const currentPlanName = (studio?.planName || '').toLowerCase();
+  const isActive = aliases.some((alias) => subscriptionId.includes(alias)) || aliases.includes(currentPlanName);
+  const details = getBillingPriceDetails(plan, billingCycle);
+  const visibleFeatures = showAllFeatures ? plan.features : plan.features.slice(0, 3);
 
   const toggleFeatures = () => {
-    if (shouldUseShared) {
+    if (plan.type === 'paid' && setShowPaidFeatures) {
       setShowPaidFeatures(!showPaidFeatures);
     } else {
       setLocalShowAllFeatures(!localShowAllFeatures);
     }
   };
 
-  let selectedStorage = plan.pricing[defaultPlan]?.storage;
-  const currentPricing = plan.pricing.find(p => p.storage === selectedStorage) || plan.pricing[0];
-
-  const isCurrentPlan = () => {
-    if (!studio?.subscriptionId) return false;
-    const lowerName = plan.name.toLowerCase();
-    if (studio.subscriptionId.includes(lowerName)) return true;
-    if (lowerName === 'free' && studio.subscriptionId.includes('core')) return true;
-    if (lowerName === 'enterprise' && studio.subscriptionId.includes('company')) return true;
-    return false;
-  };
-
-  const isActive = isCurrentPlan();
-
-  const handlePlanChange = async () => {
-    if (!plan.isWaitlist && !plan.isAddStorage && !plan.isContactSales) {
-      try {
-        let planId = plan.name.toLowerCase();
-        if (planId === 'free') planId = 'core'; 
-        
-        await changeSubscriptionPlan(defaultStudio.domain, planId);
-        console.log('Subscription changed successfully');
-        window.location.reload();
-      } catch (error) {
-        console.error('Error changing subscription:', error.message);
-      }
-    }
-  };
-
-  const getButtonText = () => {
-    if (plan.isWaitlist) return 'Join Waitlist';
-    if (plan.isAddStorage) return 'Buy Cold Storage';
-    if (plan.isContactSales) return 'Contact Sales';
-    if (studio?.subscriptionId?.includes('freelancer') && plan.name === "Studio") return 'Upgrade for Free';
-    if (studio?.subscriptionId?.includes('studio') && plan.name === "Freelancer") return 'Downgrade';
-    return 'Use for Free';
-  };
-
-  let price = billingCycle === 'monthly' ? currentPricing?.monthlyPrice : currentPricing?.yearlyPrice;
-  if (price === '₹0') price = 'Free';
-
-  const priceWas = billingCycle === 'monthly' ? currentPricing?.monthlyPriceWas : '';
-  const unit = price === 'Free' || price === 'Custom' ? '' : (billingCycle === 'monthly' ? '/mo' : '/yr');
-
-  const visibleFeatures = showAllFeatures ? plan.features : plan.features.slice(0, 3);
-
   return (
-    <div className={`plan ${plan.name.toLowerCase()} ${isActive ? 'active' : ''}`}>
-       {plan.extraFeatures?.badge && <div className="badge">{plan.extraFeatures.badge}</div>}
+    <article className={`plan ${plan.id} ${isActive ? 'active' : ''} ${plan.recommended ? 'recommended' : ''}`}>
+      {plan.extraFeatures?.badge && <div className="badge">{plan.extraFeatures.badge}</div>}
+      {plan.recommended && <div className="pricing-recommended-label">Recommended</div>}
       <h3 className="plan-name">{plan.name}</h3>
-      
-      <div className="cover"></div>
-      <p className={` 
-        storage-counter
-        ${defaultStorage === plan.pricing[defaultPlan].storage
-          ? 'green'
-          : 'white'}`
-      }>
-        {typeof plan.pricing[defaultPlan].storage === 'number' ? formatStorage(plan.pricing[defaultPlan].storage,"GB") : plan.pricing[defaultPlan].storage} 
-      </p>
-      <div className={`plan-pricing amount ${billingCycle}`}>
+      <div className="cover" />
+      <p className="storage-counter">{formatStorage(plan.storageGb, 'GB')}</p>
+
+      <div className={`plan-pricing monthly pricing-cycle-${billingCycle}`}>
         <h1>
-          <span className="priceWas">{priceWas}</span> 
-          <span className="priceNow">{price}</span> 
+          <span className="priceNow">
+            {plan.type === 'free' ? 'Free' : formatINR(details.baseAmountPaise)}
+          </span>
         </h1>
-        <div className="unit">{unit}</div>
-      </div >
-      <div className="plan-pricing yearly">
-        {currentPricing?.specialOffer && currentPricing.specialOffer.map((offer, index) => (
-             <div key={index} className={`first-month ${index === 0 ? 'contract-period' : index === 1 ? 'iconic' : ''}`}>{offer}</div>
-        ))}
+        {plan.type === 'paid' && (
+          <div className="unit">/{billingCycle === 'yearly' ? 'yr' : billingCycle === 'quarterly' ? '3 mo' : 'mo'}</div>
+        )}
       </div>
+
+      {details && plan.type === 'paid' && (
+        <div className="pricing-breakdown">
+          <span>{formatINR(details.effectiveMonthlyPaise)} / month equivalent</span>
+          {details.savingsPercent > 0 && (
+            <span className="pricing-saving">Save {details.savingsPercent}%</span>
+          )}
+          <span>+18% GST ({formatINR(details.taxPaise)})</span>
+          <strong>Total {formatINR(details.totalPaise)} per {billingCycle === 'yearly' ? 'year' : billingCycle === 'quarterly' ? 'quarter' : 'month'}</strong>
+        </div>
+      )}
 
       <div className="plan-features">
-          {visibleFeatures && visibleFeatures.map((feature, index) => (
-              <p key={index}>{feature}</p>
-          ))}
-          {plan.features && plan.features.length > 2 && (
-            
-          showAllFeatures ?
-              <div  className="see-more-features icon icon-only arrow-up" 
-              onClick={toggleFeatures}
-            > Show less </div>
-              :
-              <div 
-              className="see-more-features icon icon-only arrow" 
-              onClick={toggleFeatures}
-            >
-              See full features
-            </div>
-            
-          )
-          }
+        {visibleFeatures.map((feature, index) => <p key={index}>{feature}</p>)}
+        {plan.features.length > 3 && (
+          <button type="button" className="see-more-features" onClick={toggleFeatures}>
+            {showAllFeatures ? 'Show less' : 'See full features'}
+          </button>
+        )}
       </div>
-      
-      { 
-        <div className={`validity `}>
-          <p className='label'>
 
-            {plan.name==="Free" ? ''
-                :
-                plan.name==="Freelancer" ? " Everything on Core free plan":
-                plan.name==="Studio" ? " Everything on Freelancer plan":
-                "+ Everything on Studio plan"
-            }
-          </p>
+      <div className="validity">
+        <p className="label">
+          {plan.id === 'free' ? 'Forever free' : plan.id === 'freelancer' ? 'Everything on Free' : plan.id === 'studio' ? 'Everything on Freelancer' : 'Everything on Studio'}
+        </p>
+      </div>
+
+      {isActive ? (
+        <div className="current-plan button secondary">Current Plan</div>
+      ) : (
+        <div className="button primary pricing-checkout-disabled" aria-disabled="true">
+          {plan.id === 'free' ? 'Included free' : plan.requiresCommercialApproval ? 'Pricing proposal · checkout not enabled' : 'Checkout coming in next release'}
         </div>
-      }
-      <p className='waitlist-label'>{
-        isActive ? 
-        <span className="expiry-label">{`Trial ends in ${ getDaysFromNow(studio?.trialEndDate)} days`}</span> :
-        plan.name.toLowerCase() !== 'free' && plan.name.toLowerCase() !== 'core' && <span className="expiry-label">{`Pay later in ${ getDaysFromNow(studio?.trialEndDate)} days`}</span>}
-      </p>
-      {isActive && <div className="current-plan button secondary ">Current Plan</div>}
-      { !isActive && 
-        <div 
-          className={`button ${plan.name === 'Studio' ? 'primary' : 'primary outline'}`}
-          onClick={handlePlanChange}
-        >
-          {getButtonText()}
-        </div>}
-      { isActive &&
-        (plan.name === "Studio" ?
-        <RazorpayButton payment_button_id='pl_PmVGqJ2gzI0OLI' planName={plan.name}/>
-        : plan.name === "Freelancer" ?
-          <RazorpayButton payment_button_id='pl_Pmcdje8Dbj3cYR' planName={plan.name}/>
-          :
-          plan.name === "Enterprise" ?
-            <RazorpayButton payment_button_id='pl_PmcfmE5GTfrnNY' planName={plan.name}/>
-            : <></>)
-      }
-      <p className='waitlist-label'>{plan.name==='Free' || plan.name==='Core' ? ' ' : plan.isContactSales ? 'Talk to a sales. Book Demo' : ' Pay with UPI . Lock the price.'}</p>
-    </div>
-  )
+      )}
+      {plan.type === 'paid' && (
+        <p className="waitlist-label">
+          {plan.requiresCommercialApproval
+            ? 'Enterprise pricing and sales terms require confirmation.'
+            : 'No payment is taken from this pricing preview.'}
+        </p>
+      )}
+    </article>
+  );
 }

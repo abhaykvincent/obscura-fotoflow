@@ -1,30 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { addBudget, addPayment } from '../../app/slices/projectsSlice';
-import { showAlert } from '../../app/slices/alertSlice';
+import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { closeModal, closeModalWithAnimation, selectModal } from '../../app/slices/modalSlice';
-import { formatDecimal } from '../../utils/stringUtils';
-import { selectDomain } from '../../app/slices/authSlice';
+import { closeModalWithAnimation, selectModal } from '../../app/slices/modalSlice';
 import { useModalFocus } from '../../hooks/modalInputFocus';
-import { initialPlans } from '../../data/plans';
+import { initialPlans, BILLING_CYCLES } from '../../data/plans';
 import PlanCard from './PlanCard';
-import { retrieveLimitContext, storeLimitContext } from '../../utils/localStorageUtills';
+import { retrieveLimitContext } from '../../utils/localStorageUtills';
 
 export default function UpgradeModal({ project, context }) {
   const dispatch = useDispatch();
-  const domain = useSelector(selectDomain);
   const visible = useSelector(selectModal);
   const onClose = () => dispatch(closeModalWithAnimation('upgrade'));
   const modalRef = useModalFocus(visible.upgrade);
 
-  const [plans, setPlans] = useState(initialPlans);
-
-  const handleStorageChange = (planName, newDefaultPlan) => {
-    const updatedPlans = plans.map(plan =>
-      plan.name === planName ? { ...plan, defaultPlan: newDefaultPlan } : plan
-    );
-    setPlans(updatedPlans);
-  };
+  const [plans] = useState(initialPlans);
+  const [billingCycle, setBillingCycle] = useState('monthly');
+  const [showPaidFeatures, setShowPaidFeatures] = useState(false);
 
   if (!visible.upgrade) return null;
 
@@ -42,14 +32,21 @@ export default function UpgradeModal({ project, context }) {
         <div className='modal-body'>
           <div className="form-section">
             <div className="upgrade-content">{retrieveLimitContext()}</div>
+            <div className="upgrade-billing-cycle" role="group" aria-label="Billing cycle">
+              {Object.entries(BILLING_CYCLES).map(([cycle, config]) => (
+                <button type="button" key={cycle} aria-pressed={billingCycle === cycle} className={billingCycle === cycle ? "selected" : ""} onClick={() => setBillingCycle(cycle)}>
+                  {config.label}
+                </button>
+              ))}
+            </div>
             <div className="plans">
               {plans.map((plan, index) => (
                 <PlanCard
                   key={index}
                   plan={plan}
-                  defaultPlan={plan.defaultPlan}
-                  defaultStorage={plan.defaultStorage}
-                  onStorageChange={handleStorageChange}
+                  billingCycle={billingCycle}
+                  showPaidFeatures={showPaidFeatures}
+                  setShowPaidFeatures={setShowPaidFeatures}
                 />
               ))}
             </div>
