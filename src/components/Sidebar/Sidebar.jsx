@@ -77,6 +77,7 @@ function Sidebar() {
 
   const closeSidebar = () => {
     document.querySelector('.sidebar')?.classList.add('hide');
+    window.dispatchEvent(new Event('fotoflow:close-sidebar'));
   };
 
   return (
