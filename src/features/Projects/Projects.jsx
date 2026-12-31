@@ -378,85 +378,53 @@ function Projects() {
                     <>
                         <div className="separator horizontal"></div>
                         <div className="view-control">
-                            <div className="filter-controls">
-                                <div className="control-wrap">
-
-                                    <div className="label">Storage</div>
-                                    <div className="controls">
-                                        <div
-                                            className={`control status-control control-live  ${selectedTab !== FILTER_TABS.ARCHIVED ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.ALL)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            <div className="status-signal"></div>
-                                            Live
-                                        </div>
-                                        <div
-                                            className={`control status-control control-archive ${selectedTab === FILTER_TABS.ARCHIVED ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.ARCHIVED)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            <div className="status-signal"></div>
-                                            Archive
-                                        </div>
-                                    </div>
+                            <div className="filter-controls" aria-label="Project filters">
+                                <div className="filter-tab-group" role="group" aria-label="Storage filter">
+                                    <button
+                                        type="button"
+                                        className={`filter-tab ${selectedTab !== FILTER_TABS.ARCHIVED ? 'active' : ''}`}
+                                        onClick={() => handleTabClick(FILTER_TABS.ALL)}
+                                        aria-pressed={selectedTab !== FILTER_TABS.ARCHIVED}
+                                    >
+                                        <span className="status-signal live" />
+                                        Live
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`filter-tab ${selectedTab === FILTER_TABS.ARCHIVED ? 'active' : ''}`}
+                                        onClick={() => handleTabClick(FILTER_TABS.ARCHIVED)}
+                                        aria-pressed={selectedTab === FILTER_TABS.ARCHIVED}
+                                    >
+                                        <span className="status-signal archive" />
+                                        Archive
+                                    </button>
                                 </div>
-                                <div className="control-wrap">
-                                    <div className="label">Filter</div>
-                                    <div className="controls">
-                                        <div
-                                            className={`control ctrl-all ${selectedTab === FILTER_TABS.ALL ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.ALL)}
-                                            role="button" tabIndex={0}
+                                <div className="filter-tab-group project-status-filters" role="group" aria-label="Project status filter">
+                                    {[
+                                        [FILTER_TABS.ALL, 'All'],
+                                        [FILTER_TABS.DRAFT, 'Draft'],
+                                        [FILTER_TABS.SELECTED, 'Selected'],
+                                        [FILTER_TABS.COMPLETED, 'Completed'],
+                                        [FILTER_TABS.EXPIRED, 'Expired'],
+                                    ].map(([tab, label]) => (
+                                        <button
+                                            type="button"
+                                            className={`filter-tab ${selectedTab === tab ? 'active' : ''}`}
+                                            key={tab}
+                                            onClick={() => handleTabClick(tab)}
+                                            aria-pressed={selectedTab === tab}
                                         >
-                                            All
-                                        </div>
-                                        <div
-                                            className={`control ctrl-draft ${selectedTab === FILTER_TABS.DRAFT ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.DRAFT)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            Draft
-                                        </div>
-                                        <div
-                                            className={`control ctrl-draft ${selectedTab === FILTER_TABS.SELECTED ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.SELECTED)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            Selected
-                                        </div>
-                                        <div
-                                            className={`control ctrl-draft ${selectedTab === FILTER_TABS.COMPLETED ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.COMPLETED)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            Completed
-                                        </div>
-                                        <div
-                                            className={`control ctrl-expired ${selectedTab === FILTER_TABS.EXPIRED ? 'active' : ''}`}
-                                            onClick={() => handleTabClick(FILTER_TABS.EXPIRED)}
-                                            role="button" tabIndex={0}
-                                        >
-                                            Expired
-                                        </div>
-                                    </div>
+                                            {label}
+                                        </button>
+                                    ))}
                                 </div>
+                            </div>
                             <div className="control-wrap view-type-controls">
                                 <div className="label">View</div>
                                 <div className="controls view-mode-selector" role="group" aria-label="Project view">
                                     {[[VIEW_TYPES.TIMELINE, 'Timeline'], [VIEW_TYPES.STATUS, 'Status'], [VIEW_TYPES.CALENDAR, 'Calendar']].map(([type, label]) => <button type="button" className={`control ${(type === VIEW_TYPES.TIMELINE ? [VIEW_TYPES.TIMELINE, VIEW_TYPES.CARDS, VIEW_TYPES.LIST, VIEW_TYPES.REDEFINED].includes(viewType) : viewType === type) ? 'active' : ''}`} key={type} onClick={() => handleViewTypeClick(type)} aria-pressed={type === VIEW_TYPES.TIMELINE ? [VIEW_TYPES.TIMELINE, VIEW_TYPES.CARDS, VIEW_TYPES.LIST, VIEW_TYPES.REDEFINED].includes(viewType) : viewType === type}>{label}</button>)}
                                 </div>
-                                {/* {[VIEW_TYPES.TIMELINE, VIEW_TYPES.CARDS, VIEW_TYPES.LIST, VIEW_TYPES.REDEFINED].includes(viewType) && <>
-                                <div className="label view-format-label">Layout</div>
-                                <div className="controls view-format-selector" role="group" aria-label="Timeline layout">
-                                    <button type="button" className={`control ctrl-cards ${viewType === VIEW_TYPES.CARDS ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.CARDS)} aria-label="Card View" aria-pressed={viewType === VIEW_TYPES.CARDS}><span className="icon card-view" /></button>
-                                    <button type="button" className={`control ctrl-redefined ${viewType === VIEW_TYPES.REDEFINED ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.REDEFINED)} aria-label="Redefined View" aria-pressed={viewType === VIEW_TYPES.REDEFINED}><span className="icon redefined-view" /></button>
-                                    <button type="button" className={`control ctrl-list ${viewType === VIEW_TYPES.LIST ? 'active' : ''}`} onClick={() => handleViewTypeClick(VIEW_TYPES.LIST)} aria-label="List View" aria-pressed={viewType === VIEW_TYPES.LIST}><span className="icon list-view" /></button>
-                                </div>
-                                </>} */}
                             </div>
-                            </div>
-
                         </div>
                         <div className="separator horizontal"></div>
                     </>
