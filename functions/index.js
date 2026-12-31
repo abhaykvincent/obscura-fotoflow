@@ -1,4 +1,5 @@
-const { onRequest } = require("firebase-functions/v2/https");
+const { onRequest, onCall } = require("firebase-functions/v2/https");
+const { getPublicPricingCatalogue } = require("./billing/catalogue");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const admin = require('firebase-admin');
 const fs = require('fs');
@@ -498,4 +499,14 @@ exports.serveGallery = onRequest({
     console.error('[serveGallery] Error reading index.html:', err);
     return res.status(500).send('Application Error');
   }
+});
+
+
+// Public, read-only pricing catalogue. Checkout and subscription mutations are
+// intentionally not exposed here; those require the authenticated billing
+// domain and verified payment lifecycle in later PRs.
+exports.getPublicPricingCatalogue = onCall({
+  cors: true,
+}, async () => {
+  return getPublicPricingCatalogue();
 });
