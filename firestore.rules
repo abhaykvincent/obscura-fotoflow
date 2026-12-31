@@ -175,7 +175,7 @@ service cloud.firestore {
     // excluded because overlapping Firestore matches are OR-combined.
     match /{document=**} {
       allow read, write: if isSignedIn()
-        && !document.matches('billingOperations/.*');
+        && document.segments()[0] != 'billingOperations';
     }
   }
 }
