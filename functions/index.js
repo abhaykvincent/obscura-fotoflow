@@ -2,6 +2,14 @@ const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https")
 const { getPublicPricingCatalogue, calculatePriceBreakdown, findPlan } = require("./billing/catalogue");
 const { validateBillingPreparationInput, getBillingOperationId, isStudioOwner } = require("./billing/operations");
 const { setGlobalOptions } = require("firebase-functions/v2");
+const { defineSecret } = require("firebase-functions/params");
+const {
+  getWebhookEventId,
+  getWebhookEventSummary,
+  verifyWebhookSignature,
+} = require("./billing/razorpay");
+
+const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
 const admin = require('firebase-admin');
 const fs = require('fs');
 const path = require('path');
@@ -197,8 +205,7 @@ async function fetchGalleryMetadata(studioName, projectId, collectionId) {
     blockReason: null,
   };
 
-  if (!studioName || !projectId) {
-    return defaults;
+  if (!studioName || !projectId) {    return defaults;
   }
 
   try {
@@ -397,8 +404,7 @@ function renderRedirectPage({ title, description, image, destinationUrl }) {
       padding: 10px 20px;
       background-color: #2563eb;
       color: #ffffff;
-      text-decoration: none;
-      border-radius: 6px;
+      text-decoration: none;      border-radius: 6px;
       font-size: 13px;
       font-weight: 500;
     }
@@ -627,5 +633,76 @@ exports.prepareBillingOperation = onCall({
     if (error instanceof HttpsError) throw error;
     console.error('[prepareBillingOperation] Failed to prepare billing operation:', error);
     throw new HttpsError('internal', 'Unable to prepare billing. Please try again.');
+  }
+});
+
+// Razorpay webhook intake. This verifies and durably records provider events.
+// It deliberately does not activate subscriptions or grant entitlements;
+// those transitions require the later lifecycle processor.
+exports.razorpayWebhook = onRequest({
+  cors: false,
+  maxInstances: 5,
+  secrets: [RAZORPAY_WEBHOOK_SECRET],
+}, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.set('Allow', 'POST');
+    return res.status(405).send('Method Not Allowed');
+  }
+
+  const rawBody = req.rawBody;
+  const signature = req.get('X-Razorpay-Signature');
+  const webhookSecret = RAZORPAY_WEBHOOK_SECRET.value();
+
+  if (!webhookSecret || !verifyWebhookSignature({
+    rawBody,
+    signature,
+    secret: webhookSecret,
+  })) {
+    return res.status(401).send('Invalid webhook signature');
+  }
+
+  const eventId = getWebhookEventId(req.headers);
+  if (!eventId) {
+    return res.status(400).send('Missing or invalid event ID');
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    return res.status(400).send('Invalid webhook payload');
+  }
+
+  if (!payload || typeof payload.event !== 'string') {
+    return res.status(400).send('Invalid webhook event');
+  }
+
+  const db = admin.firestore();
+  const eventRef = db.collection('razorpayWebhookEvents').doc(eventId);
+  const summary = getWebhookEventSummary(payload);
+  const rawBodyHash = require('crypto').createHash('sha256').update(rawBody).digest('hex');
+
+  try {
+    const result = await db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(eventRef);
+      if (existing.exists) return 'duplicate';
+
+      transaction.create(eventRef, {
+        provider: 'razorpay',
+        eventId,
+        ...summary,
+        rawBodyHash,
+        processingStatus: 'received',
+        receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return 'received';
+    });
+
+    // A duplicate delivery is acknowledged only after the original event
+    // has been durably recorded. No client-controlled payment status is trusted.
+    return res.status(200).json({ received: true, duplicate: result === 'duplicate' });
+  } catch (error) {
+    console.error('[razorpayWebhook] Event persistence failed:', error);
+    return res.status(500).send('Webhook processing unavailable');
   }
 });

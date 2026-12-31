@@ -7,7 +7,7 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "test:billing": "node --test billing/catalogue.test.js billing/operations.test.js"
+    "test:billing": "node --test billing/catalogue.test.js billing/operations.test.js billing/razorpay.test.js"
   },
   "engines": {
     "node": "22"
