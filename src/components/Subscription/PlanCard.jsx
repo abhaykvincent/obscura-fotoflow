@@ -28,7 +28,8 @@ export default function PlanCard({
 
   const aliases = LEGACY_PLAN_ALIASES[plan.id] || [plan.id];
   const subscriptionId = (studio?.subscriptionId || '').toLowerCase();
-  const isActive = aliases.some((alias) => subscriptionId.includes(alias));
+  const currentPlanName = (studio?.planName || '').toLowerCase();
+  const isActive = aliases.some((alias) => subscriptionId.includes(alias)) || aliases.includes(currentPlanName);
   const details = getBillingPriceDetails(plan, billingCycle);
   const visibleFeatures = showAllFeatures ? plan.features : plan.features.slice(0, 3);
 
