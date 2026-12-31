@@ -1,79 +1,116 @@
+// Public pricing presentation catalogue.
+// Monetary values are integer paise. This catalogue is for display only;
+// checkout must resolve prices and entitlements from trusted server data.
+
+export const BILLING_CYCLES = {
+  monthly: { label: 'Monthly', months: 1 },
+  quarterly: { label: 'Quarterly', months: 3 },
+  yearly: { label: 'Yearly', months: 12 },
+};
+
+export const PRICING_TAX_RATE = 0.18;
+
 export const initialPlans = [
   {
+    id: 'free',
     name: 'Free',
+    type: 'free',
     isCurrentPlan: true,
-    pricing: [
-      { storage: 15, monthlyPrice: 'Free', yearlyPrice: '–', specialOffer: ['Forever']},
-    ],
+    storageGb: 15,
+    prices: { monthly: 0 },
     features: [
       'Gallery',
       'Selection',
       '3 Projects / month',
-
       '3 Collections / project',
       '500 Photos / gallery',
-      'Whatsapp Support'
+      'Whatsapp Support',
     ],
-    defaultPlan:0 ,
+    defaultPlan: 0,
     expiry: 'Forever',
   },
   {
+    id: 'freelancer',
     name: 'Freelancer',
-    pricing: [
-      { storage: 100, monthlyPrice: '₹899', yearlyPrice: '₹7,990', specialOffer: ['for 3 months','₹999 afterwards'], defaultPlan: true },
-    ],
-    defaultPlan: 0,
-    defaultStorage: 100,
+    type: 'paid',
+    storageGb: 100,
+    prices: { monthly: 59900, quarterly: 159900, yearly: 549900 },
     features: [
       'Unlimited Gallery',
       'Unlimited Selection',
-      '30 Projects/ month',
+      '30 Projects / month',
       'High Resolution',
       'Financials',
       'Archive',
       'Client proofing galleries',
-      'Chat Support +  Whatsapp'
+      'Chat Support + Whatsapp',
     ],
-    extraFeatures: {},
   },
   {
+    id: 'studio',
     name: 'Studio',
-    pricing: [
-      { storage: 1024, 
-        monthlyPriceWas: '₹2400', monthlyPrice: '₹1,799', yearlyPrice: '₹15,990', 
-        specialOffer: ['6x Value for money', 'Most wedding studios pick this'],
-        defaultPlan: true},
-    ],
-    defaultStorage: 1024,
-    defaultPlan: 0,
+    type: 'paid',
+    storageGb: 1024,
+    prices: { monthly: 119700, quarterly: 299700, yearly: 999900 },
+    recommended: true,
     features: [
       'Website',
-      'Unlimited ',
-      'Desktop Studio App ',
+      'Unlimited projects and collections',
+      'Desktop Studio App',
       'Custom gallery access',
-      'Wedding/Event Invitation',
-      'Priority + Whatsapp + Chat Support ',
-      'Original files Resolution',
-      'Client proofing galleries', 
-      'Team seats (up to 12)',
-      'White-label'
+      'Wedding / Event Invitation',
+      'Priority + Whatsapp + Chat Support',
+      'Original file resolution',
+      'Client proofing galleries',
+      'Team seats (existing limit to be confirmed)',
+      'White-label',
     ],
     extraFeatures: { badge: 'Most Popular' },
   },
   {
+    id: 'enterprise',
     name: 'Enterprise',
-    pricing: [
-      { storage: 10240, monthlyPrice: '₹5,000+ ', yearlyPrice: '₹51,110 +', specialOffer: ['For Wedding Companies and Agencies ']
-       ,defaultPlan: true},
-    ],
-    isContactSales:true,
-    defaultStorage: 'Unlimited',
-    defaultPlan: 0,
+    type: 'paid',
+    storageGb: 3072,
+    prices: { monthly: 250000, quarterly: 650000, yearly: 2200000 },
     features: [
       'AI Face search',
       'Advanced AI Workflow',
-      'Original + RAW backup Resolution',
+      'Original + RAW backup resolution',
+      'Everything on Studio',
+      'For established photography companies and agencies',
     ],
-    extraFeatures: {},
+    // The public price is a proposal. Confirm fixed-price vs contact-sales
+    // policy before enabling checkout.
+    requiresCommercialApproval: true,
   },
 ];
+
+export const formatINR = (amountPaise) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(amountPaise / 100);
+
+export const getPlanPrice = (plan, billingCycle) =>
+  plan.prices?.[billingCycle] ?? null;
+
+export const getBillingPriceDetails = (plan, billingCycle) => {
+  const baseAmountPaise = getPlanPrice(plan, billingCycle);
+  if (baseAmountPaise === null) return null;
+
+  const taxPaise = Math.round(baseAmountPaise * PRICING_TAX_RATE);
+  const totalPaise = baseAmountPaise + taxPaise;
+  const months = BILLING_CYCLES[billingCycle]?.months || 1;
+
+  return {
+    baseAmountPaise,
+    taxPaise,
+    totalPaise,
+    effectiveMonthlyPaise: Math.round(baseAmountPaise / months),
+    savingsPercent: billingCycle === 'monthly'
+      ? 0
+      : Math.round((1 - baseAmountPaise / (plan.prices.monthly * months)) * 100),
+  };
+};

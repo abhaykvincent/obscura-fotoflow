@@ -1167,3 +1167,87 @@ span.iconic-gradient{
 
 
   // Line Complexity  6.0 -> 
+
+/* Structured pricing catalogue (PR1) */
+.subscription .subscriptions-options .controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.subscription .subscriptions-options .control {
+  appearance: none;
+  border: 1px solid $gray5-default-dark;
+  border-radius: 20px;
+  background: transparent;
+  color: $gray3-accessible-dark;
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.subscription .subscriptions-options .control.selected {
+  color: $gray-accessible-light;
+  border-color: $green-default-light;
+  background: rgba(84, 161, 52, 0.16);
+}
+.subscription .plan .pricing-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 76px;
+  margin: -8px 0 12px;
+  color: $gray3-accessible-dark;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.subscription .plan .pricing-breakdown strong {
+  color: $gray-accessible-light;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.subscription .plan .pricing-saving {
+  color: $green-accessible-light;
+  font-weight: 600;
+}
+.subscription .plan .pricing-recommended-label {
+  position: relative;
+  z-index: 2;
+  color: $green-accessible-light;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.subscription .plan .pricing-checkout-disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+.subscription .pricing-tax-note {
+  margin: 24px auto;
+  max-width: 720px;
+  color: $gray4-accessible-dark;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+
+.modal.upgrade.island .upgrade-billing-cycle {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 20px;
+}
+.modal.upgrade.island .upgrade-billing-cycle button {
+  border: 1px solid $gray5-default-dark;
+  border-radius: 18px;
+  background: transparent;
+  color: $gray3-accessible-dark;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.modal.upgrade.island .upgrade-billing-cycle button.selected {
+  border-color: $green-default-light;
+  color: $green-accessible-light;
+  background: rgba(84, 161, 52, 0.16);
+}
